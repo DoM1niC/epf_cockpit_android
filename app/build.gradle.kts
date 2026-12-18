@@ -68,10 +68,12 @@ val gitCommitCount: Int = runCatching {
 
 android {
     namespace = "eu.dns3d.epfcockpit"
-    // compileSdk 37 nötig: die gebumpten Deps (compose 1.12, core-ktx 1.19.0,
-    // navigation-compose 2.10) verlangen Compile gegen API 37 (minCompileSdk).
-    // targetSdk bleibt 36 (kein Opt-in in neues Runtime-Verhalten).
-    compileSdk = 37
+    // compileSdk 37.2 nötig: core-ktx 1.20 verlangt API 37, Compose 1.13.1 (BOM 2026.12.00)
+    // mindestens 37.1 (minCompileSdk/minCompileMinorSdk). targetSdk bleibt 36 (kein Opt-in in
+    // neues Runtime-Verhalten). Plattform im Nightly-Workflow mitziehen.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "eu.dns3d.epfcockpit"
@@ -169,6 +171,7 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    ksp(libs.kotlin.metadata.jvm) // siehe libs.versions.toml: Hilt 2.61 + Kotlin 2.5
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.errorprone.annotations)
 

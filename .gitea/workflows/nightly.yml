@@ -41,9 +41,9 @@ jobs:
           # "tools" existiert im SDK-Repository nicht mehr. Plattform passend zu
           # compileSdk in app/build.gradle.kts (ab API 37 heißen die Pakete
           # "android-37.0", ein "android-37" existiert nicht), Build-Tools =
-          # Default von AGP 9.4 (kein buildToolsVersion gesetzt). Beim Anheben
+          # Default von AGP 9.5 (kein buildToolsVersion gesetzt). Beim Anheben
           # mitziehen.
-          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-37.2 build-tools;36.0.0'
 
       - name: Cache Gradle
         uses: actions/cache@v6
