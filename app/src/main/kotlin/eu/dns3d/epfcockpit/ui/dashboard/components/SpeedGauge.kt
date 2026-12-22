@@ -1,13 +1,12 @@
 package eu.dns3d.epfcockpit.ui.dashboard.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SpeedGauge(
     speedKmh: Float,
@@ -32,7 +32,8 @@ fun SpeedGauge(
     val targetFraction = (speedKmh / maxSpeedKmh).coerceIn(0f, 1f)
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        // Ohne Überschwingen: der Bogen soll nie mehr anzeigen, als der Roller fährt.
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "speedFrac",
     )
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
