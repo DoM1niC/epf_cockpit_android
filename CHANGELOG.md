@@ -7,6 +7,12 @@ Neueste Einträge oben.
 
 ### Behoben
 
+- **Parken und Modus waren über Kachel und Widget auch während der Fahrt
+  schaltbar.** Jetzt gilt dort dieselbe Sperre wie im Dashboard (über 1 km/h),
+  geprüft beim Senden des Befehls.
+- Ein Tipp auf *Modus* im getrennten Widget entsperrte den Roller nach dem
+  Verbinden. Ist er geparkt, bleibt er es; der neue Modus gilt ab dem nächsten
+  Entsperren.
 - **App wegwischen verwarf die laufende Fahrt.** Der Prozess endete, bevor die
   Fahrt gespeichert war; der nächste Start räumte sie dann als Karteileiche weg.
   Jetzt wird sie vor dem Beenden abgeschlossen.

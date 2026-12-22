@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.dns3d.epfcockpit.ble.BleRepository
 import eu.dns3d.epfcockpit.ble.ConnectionState
+import eu.dns3d.epfcockpit.ble.ControlPolicy
 import eu.dns3d.epfcockpit.ble.Telemetry
 import eu.dns3d.epfcockpit.data.DashboardLayout
 import eu.dns3d.epfcockpit.data.SettingsStore
@@ -57,11 +58,11 @@ class DashboardViewModel @Inject constructor(
 
     /**
      * Block control toggles while the scooter is moving so the rider can't
-     * accidentally tap Parking / Mode / Blinkerton mid-ride. 1.0 km/h gives
-     * a small noise margin around standstill.
+     * accidentally tap Parking / Mode / Blinkerton mid-ride. Threshold: see
+     * [ControlPolicy].
      */
     val controlsLocked: StateFlow<Boolean> = ble.telemetry
-        .map { (it?.speedKmh ?: 0f) > 1.0f }
+        .map { ControlPolicy.isRiding(it?.speedKmh) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
@@ -107,8 +108,9 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun setRideMode(mode: RideMode) {
+        // Gerade losgefahren, Knopf noch nicht gesperrt: dann auch nichts merken.
+        if (!ble.setRideMode(stand = mode == RideMode.Stand)) return
         _state.update { it.copy(rideMode = mode) }
-        ble.setRideMode(stand = mode == RideMode.Stand)
         viewModelScope.launch { settings.setRideModeStand(mode == RideMode.Stand) }
     }
 

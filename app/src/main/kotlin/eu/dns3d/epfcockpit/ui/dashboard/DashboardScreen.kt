@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eu.dns3d.epfcockpit.ble.ControlPolicy
 import eu.dns3d.epfcockpit.ble.Telemetry
 import eu.dns3d.epfcockpit.data.DashboardLayout
 import eu.dns3d.epfcockpit.ui.components.Choice
@@ -119,6 +120,7 @@ fun DashboardScreen(
             lightOn = lightOn,
             rideMode = state.rideMode,
             locked = controlsLocked,
+            parkAndModeAllowed = ControlPolicy.parkAndModeAllowed(state.parking, telemetry?.speedKmh),
             onParkingToggle = vm::toggleParking,
             onBlinkertonToggle = vm::toggleBlinkerton,
             onLightToggle = vm::toggleLight,
@@ -151,6 +153,7 @@ private class DashControls(
     val lightOn: Boolean?,
     val rideMode: RideMode,
     val locked: Boolean,
+    val parkAndModeAllowed: Boolean,
     val onParkingToggle: () -> Unit,
     val onBlinkertonToggle: () -> Unit,
     val onLightToggle: () -> Unit,
@@ -658,9 +661,9 @@ private fun ParkingSwitch(
     icon = Icons.Filled.LocalParking,
     label = "Parking",
     checked = controls.parking == true,
-    // Zustand unbekannt = keine Verbindung: ein Tippen erreichte den Roller nicht,
-    // setzte aber den Park-Merker — nach dem Wiederverbinden stünde er falsch.
-    enabled = controls.parking != null && !controls.locked,
+    // Auch bei unbekanntem Zustand gesperrt (keine Verbindung): ein Tippen
+    // erreichte den Roller nicht.
+    enabled = controls.parkAndModeAllowed,
     onToggle = controls.onParkingToggle,
     modifier = modifier,
     compact = compact,
@@ -701,7 +704,6 @@ private fun BlinkertonSwitch(
 
 @Composable
 private fun RideModeRow(controls: DashControls) {
-    // Wie beim Parken: ohne bekannten Zustand (keine Verbindung) gesperrt.
     ChoiceGroup(
         options = listOf(
             Choice(RideMode.Stand, "Stand Stop", Icons.Filled.PowerSettingsNew),
@@ -709,7 +711,7 @@ private fun RideModeRow(controls: DashControls) {
         ),
         selected = controls.rideMode,
         onSelect = controls.onRideModeChange,
-        enabled = controls.parking != null && !controls.locked,
+        enabled = controls.parkAndModeAllowed,
     )
 }
 

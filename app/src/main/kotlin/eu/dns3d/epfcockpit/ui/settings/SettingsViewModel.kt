@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.dns3d.epfcockpit.ble.AtResponse
 import eu.dns3d.epfcockpit.ble.BleRepository
 import eu.dns3d.epfcockpit.ble.ConnectionState
+import eu.dns3d.epfcockpit.ble.ControlPolicy
 import eu.dns3d.epfcockpit.data.DashboardLayout
 import eu.dns3d.epfcockpit.data.LocationCollector
 import eu.dns3d.epfcockpit.data.SettingsStore
@@ -91,7 +92,7 @@ class SettingsViewModel @Inject constructor(
             authenticated = (conn as? ConnectionState.Connected)?.authenticated == true,
             parking = parkDisp == true,
             parkingKnown = parkDisp != null,
-            standing = tele != null && tele.speedKmh <= 1.0f,
+            standing = tele != null && !ControlPolicy.isRiding(tele.speedKmh),
             tripKm = tele?.tripKm,
             trackLocation = s.trackLocation,
             trackLocationIdle = s.trackLocationIdle,

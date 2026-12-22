@@ -17,6 +17,7 @@ import eu.dns3d.epfcockpit.MainActivity
 import eu.dns3d.epfcockpit.R
 import eu.dns3d.epfcockpit.ble.BleRepository
 import eu.dns3d.epfcockpit.ble.ConnectionState
+import eu.dns3d.epfcockpit.ble.ControlPolicy
 import eu.dns3d.epfcockpit.ble.ReconnectStatus
 import eu.dns3d.epfcockpit.ble.Telemetry
 import eu.dns3d.epfcockpit.data.LocationCollector
@@ -86,6 +87,7 @@ class EpfConnectionService : Service() {
         val authenticated: Boolean,
         val parking: Boolean?,
         val rideModeStand: Boolean,
+        val riding: Boolean,
     )
 
     /** Zusammengefasster Observer-State (combine hat kein Quintuple). */
@@ -132,6 +134,7 @@ class EpfConnectionService : Service() {
                             authenticated = (c as? ConnectionState.Connected)?.authenticated == true,
                             parking = park,
                             rideModeStand = s.rideModeStand,
+                            riding = ControlPolicy.isRiding(t?.speedKmh),
                         )
                     )
                 }
@@ -164,6 +167,7 @@ class EpfConnectionService : Service() {
             authenticated = state.authenticated,
             parking = state.parking,
             rideModeStand = state.rideModeStand,
+            riding = state.riding,
         )
         UnlockWidgetProvider.pushState(
             context = this,
@@ -171,6 +175,7 @@ class EpfConnectionService : Service() {
             authenticated = state.authenticated,
             parking = state.parking,
             rideModeStand = state.rideModeStand,
+            riding = state.riding,
         )
         UnlockTileService.requestRefresh(this)
         // Die Licht-Kachel hängt auch an Verbindung + Park-Zustand.
@@ -224,20 +229,27 @@ class EpfConnectionService : Service() {
                 // Vom verifizierten Anzeigewert toggeln (nicht vom rohen
                 // Telemetrie-Bit), damit der Toggle konsistent zum Dashboard ist.
                 val current = ble.parkingDisplay.value
-                if (current == null && !isAuthenticated()) {
+                if (current != null) {
+                    handleAction { ble.setParking(!current) }
+                } else if (!isAuthenticated()) {
                     // Park-Zustand unbekannt (nicht verbunden): nicht blind parken,
                     // nur verbinden. Der User tippt nach dem Connect erneut.
                     ble.kickReconnectForAction()
-                } else {
-                    handleAction { ble.setParking(!(current ?: false)) }
                 }
+                // Sonst: verbunden, aber noch kein Telemetrie-Frame — wie im
+                // Dashboard gesperrt, nicht auf Verdacht parken.
             }
             ACTION_TOGGLE_RIDE_MODE -> scope.launch {
+                val parkStateKnown = ble.parkingDisplay.value != null
                 val next = !settings.flow.first().rideModeStand
-                // Mode erst persistieren, wenn der Befehl wirklich rausgeht.
                 handleAction {
-                    ble.setRideMode(next)
-                    scope.launch { settings.setRideModeStand(next) }
+                    // Getrennt getippt und der Roller ist geparkt: nur merken, das
+                    // Modus-Frame würde ihn entsperren.
+                    val onlyRemember = ControlPolicy.onlyRememberMode(parkStateKnown, ble.parkingDisplay.value)
+                    // Mode erst persistieren, wenn der Befehl wirklich rausgeht.
+                    if (onlyRemember || ble.setRideMode(next)) {
+                        scope.launch { settings.setRideModeStand(next) }
+                    }
                 }
             }
             ACTION_TOGGLE_LIGHT -> handleAction {
@@ -269,26 +281,28 @@ class EpfConnectionService : Service() {
     /**
      * Sendet einen BLE-Befehl. Wenn die Verbindung gerade nicht authentifiziert
      * ist, stößt er einen Reconnect an und wartet bis zu 20 s auf den
-     * Connected+Auth-Zustand — sodass ein Widget-Klick direkt nach App-Start
+     * Connected+Auth-Zustand und das erste Telemetrie-Frame (vorher sind
+     * Park-Zustand und Geschwindigkeit unbekannt, [ControlPolicy] ließe nichts
+     * durch) — sodass ein Widget-Klick direkt nach App-Start
      * (Auto-Connect noch laufend) trotzdem funktioniert. Der Service bleibt
      * dabei an (die Reconnect-Episode hält ihn), der Befehl geht also nicht
      * mehr verloren, wenn Phase 1 scheitert.
      */
     private fun handleAction(block: () -> Unit) {
         scope.launch {
-            if (isAuthenticated()) {
-                block()
-                return@launch
+            if (!isAuthenticated()) {
+                updateNotification("E-Scooter verbindet…", "Befehl wartet auf Verbindung", listOf(Action.DISCONNECT))
+                // Bewusste Aktion (Widget/Tile) → Reconnect erzwingen, auch wenn die
+                // App im Hintergrund ist (der passive Auto-Reconnect wartet dort evtl. nur).
+                ble.kickReconnectForAction()
             }
-            updateNotification("E-Scooter verbindet…", "Befehl wartet auf Verbindung", listOf(Action.DISCONNECT))
-            // Bewusste Aktion (Widget/Tile) → Reconnect erzwingen, auch wenn die
-            // App im Hintergrund ist (der passive Auto-Reconnect wartet dort evtl. nur).
-            ble.kickReconnectForAction()
             val ready = withTimeoutOrNull(ACTION_WAIT_MS) {
-                ble.connection.first { it is ConnectionState.Connected && it.authenticated }
+                combine(ble.connection, ble.parkingDisplay) { c, park ->
+                    c is ConnectionState.Connected && c.authenticated && park != null
+                }.first { it }
             }
             if (ready != null) block()
-            else updateNotification("E-Scooter getrennt", "Befehl abgebrochen — keine Verbindung", listOf(Action.DISCONNECT))
+            else if (!isAuthenticated()) updateNotification("E-Scooter getrennt", "Befehl abgebrochen — keine Verbindung", listOf(Action.DISCONNECT))
         }
     }
 
@@ -308,6 +322,7 @@ class EpfConnectionService : Service() {
             WidgetState(
                 connected = false, authenticated = false, parking = null,
                 rideModeStand = WidgetStateHolder.rideModeStand,
+                riding = false,
             )
         )
         // 2) Notifications explizit entfernen, BEVOR der Process stirbt.

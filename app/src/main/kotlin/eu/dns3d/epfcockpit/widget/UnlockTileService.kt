@@ -29,6 +29,13 @@ class UnlockTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val ready = WidgetStateHolder.connected && WidgetStateHolder.authenticated
+        // Während der Fahrt gesperrt wie im Dashboard (verbindlich prüft das der
+        // Sendeweg). Nicht STATE_UNAVAILABLE: die Kachel zeichnet sich bei offenen
+        // Schnelleinstellungen nicht neu und bliebe nach dem Anhalten tot.
+        if (ready && WidgetStateHolder.riding) {
+            refresh()
+            return
+        }
         val intent = Intent(this, EpfConnectionService::class.java).apply {
             // Nicht verbunden → nur verbinden. Blind togglen würde bei unbekanntem
             // Park-Zustand den Roller nach dem Connect parken.
@@ -39,7 +46,7 @@ class UnlockTileService : TileService() {
         // BLE-Roundtrip nochmal den echten Status via requestRefresh.
         val parking = WidgetStateHolder.parking
         if (WidgetStateHolder.connected && parking != null) {
-            applyState(parking = !parking, connected = true, auth = WidgetStateHolder.authenticated)
+            applyState(parking = !parking, connected = true, auth = WidgetStateHolder.authenticated, riding = false)
         }
     }
 
@@ -48,10 +55,11 @@ class UnlockTileService : TileService() {
             parking = WidgetStateHolder.parking,
             connected = WidgetStateHolder.connected,
             auth = WidgetStateHolder.authenticated,
+            riding = WidgetStateHolder.riding,
         )
     }
 
-    private fun applyState(parking: Boolean?, connected: Boolean, auth: Boolean) {
+    private fun applyState(parking: Boolean?, connected: Boolean, auth: Boolean, riding: Boolean) {
         val tile = qsTile ?: return
         when {
             !connected || !auth -> {
@@ -61,6 +69,11 @@ class UnlockTileService : TileService() {
                 tile.state = Tile.STATE_INACTIVE
                 tile.label = "E-Scooter"
                 tile.subtitle = "Verbinden"
+            }
+            riding -> {
+                tile.state = Tile.STATE_INACTIVE
+                tile.label = "E-Scooter"
+                tile.subtitle = "Fährt – gesperrt"
             }
             parking == true -> {
                 tile.state = Tile.STATE_INACTIVE

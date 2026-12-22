@@ -181,8 +181,14 @@ ViewModel-OnCleared wird der finale Trip in Room geschrieben.
 
 ## Sicherheit / UX-Regeln
 
-- **Controls-Lock während Fahrt**: `DashboardViewModel.controlsLocked` =
-  `speedKmh > 1.0`. Parking/Mode/Blinkerton sind dann disabled.
+- **Controls-Lock während Fahrt**: die Regel steht einmal in `ControlPolicy`
+  (`speedKmh > 1.0`, ohne Telemetrie sperrt der unbekannte Park-Zustand).
+  `BleRepository.setParking`/`setRideMode` prüfen sie beim Senden, sie gilt also
+  auch für Tile, Widget und Service-Aktionen. Im Dashboard sind Parking, Mode,
+  Licht und Blinkerton dann disabled.
+- **Modus entsperrt nicht unbemerkt**: jedes Modus-Frame entparkt den Roller. Wird
+  der Modus im getrennten Widget getippt und der Roller ist geparkt, wird er nur
+  gemerkt (`ControlPolicy.onlyRememberMode`) und beim Entsperren mitgeschickt.
 - **Bildschirm bleibt an**: `FLAG_KEEP_SCREEN_ON` per `DisposableEffect`
   auf dem DashboardScreen (cleared beim Wegnavigieren)
 - **PIN wird in DataStore (Klartext)** gespeichert — dieselbe PIN geht

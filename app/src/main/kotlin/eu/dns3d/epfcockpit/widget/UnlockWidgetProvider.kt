@@ -29,7 +29,7 @@ class UnlockWidgetProvider : AppWidgetProvider() {
         // der echte Zustand (der FGS meldet sich erst bei der nächsten Änderung),
         // sonst neutral "Cockpit?".
         val views = if (WidgetStateHolder.connected) {
-            buildViews(context, stateOf(connected = true, WidgetStateHolder.authenticated, WidgetStateHolder.parking),
+            buildViews(context, stateOf(connected = true, WidgetStateHolder.authenticated, WidgetStateHolder.parking, WidgetStateHolder.riding),
                 WidgetStateHolder.rideModeStand)
         } else {
             buildViews(context, State.UNKNOWN)
@@ -45,8 +45,9 @@ class UnlockWidgetProvider : AppWidgetProvider() {
             authenticated: Boolean,
             parking: Boolean?,
             rideModeStand: Boolean,
+            riding: Boolean,
         ) {
-            val state = stateOf(connected, authenticated, parking)
+            val state = stateOf(connected, authenticated, parking, riding)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
                 ComponentName(context, UnlockWidgetProvider::class.java)
@@ -56,10 +57,16 @@ class UnlockWidgetProvider : AppWidgetProvider() {
             ids.forEach { manager.updateAppWidget(it, views) }
         }
 
-        private enum class State { UNKNOWN, DISCONNECTED, PARKED, UNPARKED }
+        private enum class State { UNKNOWN, DISCONNECTED, RIDING, PARKED, UNPARKED }
 
-        private fun stateOf(connected: Boolean, authenticated: Boolean, parking: Boolean?): State = when {
+        private fun stateOf(
+            connected: Boolean,
+            authenticated: Boolean,
+            parking: Boolean?,
+            riding: Boolean,
+        ): State = when {
             !connected || !authenticated -> State.DISCONNECTED
+            riding -> State.RIDING
             parking == true -> State.PARKED
             parking == false -> State.UNPARKED
             else -> State.UNKNOWN
@@ -73,6 +80,8 @@ class UnlockWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_unlock)
             val parkLabel = when (state) {
                 State.DISCONNECTED -> "Verbinden…"
+                // Beide Knöpfe sind jetzt gesperrt, den Tipp verwirft der Sendeweg.
+                State.RIDING -> "Fährt…"
                 State.PARKED -> "Entsperren"
                 State.UNPARKED -> "Sperren"
                 State.UNKNOWN -> "Cockpit?"

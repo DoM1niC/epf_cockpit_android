@@ -161,8 +161,12 @@ Material-3-Expressive-Dashboard mit dynamischem Farbschema.
 - **Home-Widget** (3×1) mit zwei Buttons: **Entsperren ↔ Sperren** (Label
   flippt nach Park-Zustand) und **Modus: Stand / Kick** (toggle). Updates
   bei jeder Zustandsänderung, also fast live.
+- **Während der Fahrt gesperrt** (über 1 km/h): Parken und Modus lassen sich wie
+  im Dashboard nur im Stand schalten, Tile und Widget zeigen dann „Fährt“.
 - Tile- oder Widget-Klick im getrennten Zustand verbindet nur (ohne Park-
-  Befehl — der Park-Zustand ist dann unbekannt). Befehle bei laufendem
+  Befehl — der Park-Zustand ist dann unbekannt). **Modus** verbindet und schaltet
+  um, entsperrt aber nicht: ist der Roller geparkt, gilt der neue Modus ab dem
+  nächsten Entsperren. Befehle bei laufendem
   Verbindungsaufbau warten bis zu 20 s auf BLE-Auth — funktioniert also auch
   wenn du nur die Tile/Widget vom Lockscreen tippst.
 

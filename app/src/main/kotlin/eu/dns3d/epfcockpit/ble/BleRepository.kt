@@ -1286,7 +1286,22 @@ class BleRepository @Inject constructor(
         commandLight(false)
     }
 
-    fun setParking(on: Boolean) {
+    /**
+     * Fahrt-Sperre für Parken und Modus ([ControlPolicy]). Hier geprüft, wo der
+     * Befehl rausgeht — so gilt sie für jeden Aufrufer, auch wenn dessen Anzeige
+     * beim Tippen schon veraltet war.
+     */
+    private fun parkAndModeAllowed(what: String): Boolean {
+        val parked = parkController.parkingDisplay.value
+        val speed = manager.telemetry.value?.speedKmh
+        val allowed = ControlPolicy.parkAndModeAllowed(parked, speed)
+        if (!allowed) Log.i(TAG, "$what nicht gesendet: parked=$parked, $speed km/h")
+        return allowed
+    }
+
+    /** @return false, wenn der Befehl gesperrt war und nichts gesendet wurde. */
+    fun setParking(on: Boolean): Boolean {
+        if (!parkAndModeAllowed(if (on) "park-on" else "park-off")) return false
         if (on) rememberLightForPark() else lightForUnlock()
         // Park-OFF im aktuell gewählten Mode senden, damit ein Park-OFF nicht
         // ungewollt auf Kick wechselt: der generische parkingOff-Frame (0x82)
@@ -1300,6 +1315,7 @@ class BleRepository @Inject constructor(
                 g3MaxKmh = cachedMaxSpeedKmh,
             )
         }
+        return true
     }
 
     /**
@@ -1307,8 +1323,11 @@ class BleRepository @Inject constructor(
      * motor engages). `stand=false` → Kick-Start (goes on throttle alone).
      * NB: both frames also unpark the scooter — the official app uses the
      * same frames for "Parking OFF" and the mode buttons.
+     *
+     * @return false, wenn der Befehl gesperrt war und nichts gesendet wurde.
      */
-    fun setRideMode(stand: Boolean) {
+    fun setRideMode(stand: Boolean): Boolean {
+        if (!parkAndModeAllowed(if (stand) "mode-stand" else "mode-kick")) return false
         val wasParked = parkController.parkingDisplay.value == true
         val light = if (wasParked) lightForUnlock() else currentLight()
         val frame = ControlFrames.pulseState(
@@ -1321,6 +1340,7 @@ class BleRepository @Inject constructor(
         cachedRideModeStand = stand
         manager.writeLowFrame(frame, label = if (stand) "mode-stand" else "mode-kick")
         parkController.notePark(false)
+        return true
     }
 
     /**
