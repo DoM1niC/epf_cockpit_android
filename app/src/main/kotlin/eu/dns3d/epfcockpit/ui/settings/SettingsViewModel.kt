@@ -233,6 +233,12 @@ class SettingsViewModel @Inject constructor(
 
     fun changePin(newPin: String) {
         if (newPin.length != 6 || newPin.any { !it.isDigit() }) return
+        // Ohne Verbindung geht nichts zum Roller. Die neue PIN trotzdem zu
+        // speichern hieße: nächstes Auto-Verbinden mit falscher PIN.
+        if (ble.connection.value !is ConnectionState.Connected) {
+            _pinStatus.value = "Nicht verbunden – PIN nicht geändert"
+            return
+        }
         ble.changePin(newPin)
         viewModelScope.launch { store.savePin(newPin) }
     }

@@ -1,5 +1,6 @@
 package eu.dns3d.epfcockpit.ui.scan
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -92,7 +93,9 @@ class ScanViewModel @Inject constructor(
         // Never restart anything while we're already mid-flight or already
         // talking to a scooter — refreshEnvironment is wired to ON_RESUME and
         // will otherwise race with the in-flight scan.
-        if (connection.value !is ConnectionState.Disconnected) return
+        // Bewusst ble.connection statt [connection]: der stateIn-Spiegel zieht erst
+        // nach, wenn dieser Main-Thread-Durchlauf fertig ist.
+        if (ble.connection.value !is ConnectionState.Disconnected) return
         // Eine Reconnect-Episode im Repository läuft schon — kein zweiter Connect
         // parallel (deren Timeouts setzen kurz Disconnected).
         if (ble.reconnectStatus.value !is ReconnectStatus.Idle) return
@@ -128,7 +131,7 @@ class ScanViewModel @Inject constructor(
                 throw kotlinx.coroutines.CancellationException()
             } catch (_: Throwable) { /* fall through to phase 2 */ }
 
-            if (connection.value is ConnectionState.Connected) {
+            if (ble.connection.value is ConnectionState.Connected) {
                 _state.update { it.copy(autoReconnecting = false) }
                 return@launch
             }
@@ -145,6 +148,11 @@ class ScanViewModel @Inject constructor(
             } catch (_: kotlinx.coroutines.CancellationException) {
                 _state.update { it.copy(autoReconnecting = false) }
                 throw kotlinx.coroutines.CancellationException()
+            } catch (t: Throwable) {
+                // Scan abgelehnt (z.B. Bluetooth gerade ausgeschaltet, zu viele
+                // Scans) — kein Absturz, unten übernimmt der manuelle Scan.
+                Log.w("ScanViewModel", "phase 2 scan failed: ${t.message}")
+                null
             }
 
             if (match != null) {
@@ -152,7 +160,7 @@ class ScanViewModel @Inject constructor(
                 runCatching { ble.connect(match.address) }
             }
             _state.update { it.copy(autoReconnecting = false) }
-            if (connection.value !is ConnectionState.Connected) {
+            if (ble.connection.value !is ConnectionState.Connected) {
                 // Nothing worked — drop the user into the manual scan view.
                 startScan()
             }
@@ -172,7 +180,7 @@ class ScanViewModel @Inject constructor(
         // If we're still mid-connection, free the BLE radio first — the
         // Nordic manager throws a CancellationException if a new scan
         // starts while a GATT connect is in flight on the same adapter.
-        if (connection.value !is ConnectionState.Disconnected) {
+        if (ble.connection.value !is ConnectionState.Disconnected) {
             ble.disconnect()
         }
         scanJob?.cancel()

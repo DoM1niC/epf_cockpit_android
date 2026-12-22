@@ -659,7 +659,9 @@ private fun ParkingSwitch(
     icon = Icons.Filled.LocalParking,
     label = "Parking",
     checked = controls.parking == true,
-    enabled = !controls.locked,
+    // Zustand unbekannt = keine Verbindung: ein Tippen erreichte den Roller nicht,
+    // setzte aber den Park-Merker — nach dem Wiederverbinden stünde er falsch.
+    enabled = controls.parking != null && !controls.locked,
     onToggle = controls.onParkingToggle,
     modifier = modifier,
     compact = compact,
@@ -700,18 +702,20 @@ private fun BlinkertonSwitch(
 
 @Composable
 private fun RideModeRow(controls: DashControls) {
+    // Wie beim Parken: ohne bekannten Zustand (keine Verbindung) gesperrt.
+    val enabled = controls.parking != null && !controls.locked
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         SegmentedButton(
             selected = controls.rideMode == RideMode.Stand,
             onClick = { controls.onRideModeChange(RideMode.Stand) },
-            enabled = !controls.locked,
+            enabled = enabled,
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             icon = { Icon(Icons.Filled.PowerSettingsNew, contentDescription = null) },
         ) { Text("Stand Stop") }
         SegmentedButton(
             selected = controls.rideMode == RideMode.Kickstart,
             onClick = { controls.onRideModeChange(RideMode.Kickstart) },
-            enabled = !controls.locked,
+            enabled = enabled,
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             icon = { Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = null) },
         ) { Text("Kick Start") }
