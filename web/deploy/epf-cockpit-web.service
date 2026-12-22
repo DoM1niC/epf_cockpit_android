@@ -1,35 +1,19 @@
 # /etc/systemd/system/epf-cockpit-web.service
 #
-# systemd unit für epf-cockpit-web (Node 22 + Express + ws + better-sqlite3).
+# systemd unit für epf-cockpit-web (Node 26 + Express + ws + better-sqlite3).
 #
-# Setup-Schritte (einmalig, als root):
+# Einmalige Einrichtung (als root), danach übernimmt deploy/deploy.sh:
 #
-#   # 1. dedizierten User anlegen (das Daten-Verzeichnis macht systemd via
-#   #    StateDirectory= beim ersten Start selbst, mit korrekter Ownership)
 #   useradd --system --no-create-home --shell /usr/sbin/nologin epfcockpit
+#   mkdir -p /opt/epf-cockpit-web
+#   # .env aus .env.example anlegen, Tokens mit `openssl rand -hex 32`.
+#   # Nur root liest sie: systemd wertet EnvironmentFile vor dem Rechtewechsel aus.
+#   chmod 0600 /opt/epf-cockpit-web/.env
+#   cp deploy/epf-cockpit-web.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now epf-cockpit-web
 #
-#   # 2. App-Code nach /opt/epf-cockpit-web deployen (git clone + npm ci + build)
-#   git clone https://git.3dns.eu/dom1nic/epf_cockpit_android.git /opt/epf-cockpit-src
-#   ln -s /opt/epf-cockpit-src/web /opt/epf-cockpit-web
-#   cd /opt/epf-cockpit-web && npm ci && npm run build
-#   chown -R epfcockpit:epfcockpit /opt/epf-cockpit-src
-#
-#   # 3. .env aus dem Template + Tokens generieren
-#   cp /opt/epf-cockpit-web/.env.example /etc/epf-cockpit-web.env
-#   chmod 0640 /etc/epf-cockpit-web.env
-#   chown root:epfcockpit /etc/epf-cockpit-web.env
-#   {
-#     echo "INGEST_TOKEN=$(openssl rand -hex 32)"
-#     echo "VIEW_TOKEN=$(openssl rand -hex 32)"
-#     echo "BIND_ADDR=127.0.0.1"
-#     echo "DB_PATH=/var/lib/epf-cockpit-web/epf.db"
-#   } >> /etc/epf-cockpit-web.env
-#
-#   # 4. Unit aktivieren
-#   cp /opt/epf-cockpit-web/deploy/epf-cockpit-web.service /etc/systemd/system/
-#   systemctl daemon-reload
-#   systemctl enable --now epf-cockpit-web
-#   journalctl -u epf-cockpit-web -f
+# Node liegt unter /opt und nicht in einem nvm-Ordner unter /home: der wäre mit
+# ProtectHome unsichtbar, und /home/projects ist für alle beschreibbar.
 
 [Unit]
 Description=EPF Cockpit Web (Telemetry-Dashboard)
@@ -41,8 +25,9 @@ Type=simple
 User=epfcockpit
 Group=epfcockpit
 WorkingDirectory=/opt/epf-cockpit-web
-EnvironmentFile=/etc/epf-cockpit-web.env
-ExecStart=/usr/bin/node src/server.js
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/epf-cockpit-web/.env
+ExecStart=/opt/node-v26/bin/node src/server.js
 Restart=on-failure
 RestartSec=5
 KillSignal=SIGTERM
@@ -74,12 +59,13 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@mount @debug @cpu-emulation @obsolete @privileged @raw-io @reboot @swap
 
-# systemd legt /var/lib/epf-cockpit-web mit dem Service-User an (Mode 0750),
-# setzt $STATE_DIRECTORY und macht den Pfad automatisch read-write trotz
-# ProtectSystem=strict. Spart das manuelle `install -d` aus dem Deploy-Setup
-# und stellt sicher, dass das Verzeichnis bei einem frischen Host immer da ist.
-StateDirectory=epf-cockpit-web
-StateDirectoryMode=0750
+# Datenbank liegt unter ./data (DB_PATH in .env). Das "+" läuft als root und
+# außerhalb der Sandbox, damit Ordner und Besitzer auch auf frischem Host stimmen.
+ExecStartPre=+/usr/bin/install -d -o epfcockpit -g epfcockpit -m 0750 /opt/epf-cockpit-web/data
+ReadWritePaths=/opt/epf-cockpit-web/data
+UMask=0027
+CapabilityBoundingSet=
+RemoveIPC=true
 
 # Netz: nur IPv4 + IPv6 TCP/UDP, kein Raw-Socket, kein Multicast.
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

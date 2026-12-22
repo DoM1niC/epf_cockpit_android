@@ -6,7 +6,9 @@ einem Debian/Ubuntu-Host.
 ## Voraussetzungen
 
 - Debian 12 oder Ubuntu 24.04+
-- Node.js 22 LTS (`apt install nodejs npm` aus NodeSource-Repo oder via `n`)
+- Node.js 26 LTS unter `/opt/node-v26` (offizielles Archiv von nodejs.org, z.B.
+  Symlink auf `/opt/node-v26.15.1`). Nicht aus einem nvm-Ordner unter `/home`:
+  den blendet `ProtectHome` aus.
 - nginx mit `proxy_pass` (`apt install nginx`)
 - DNS-A/AAAA-Record auf den Host (z.B. `cockpit.3dns.eu`)
 - certbot (`apt install certbot python3-certbot-nginx`)
@@ -26,27 +28,26 @@ sudo -u root npm run build   # tailwind + vendor copy
 
 ```bash
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin epfcockpit
-sudo chown -R epfcockpit:epfcockpit /opt/epf-cockpit-src
 ```
 
-Das Datenverzeichnis `/var/lib/epf-cockpit-web/` legt systemd via
-`StateDirectory=` beim ersten Start automatisch an (Mode 0750, owned by
-`epfcockpit:epfcockpit`).
+Der Code bleibt im Besitz von root, der Dienst darf ihn nur lesen. Schreiben
+kann er allein in `/opt/epf-cockpit-web/data/`; das Verzeichnis legt die Unit
+beim Start an (Mode 0750, `epfcockpit:epfcockpit`).
 
 ## 3. Tokens generieren + .env anlegen
 
 ```bash
-sudo install -m 0640 -o root -g epfcockpit /dev/null /etc/epf-cockpit-web.env
-sudo tee -a /etc/epf-cockpit-web.env > /dev/null <<EOF
+sudo install -m 0600 /dev/null /opt/epf-cockpit-web/.env
+sudo tee -a /opt/epf-cockpit-web/.env > /dev/null <<EOF
 PORT=8787
 BIND_ADDR=127.0.0.1
-DB_PATH=/var/lib/epf-cockpit-web/epf.db
+DB_PATH=./data/epf.db
 INGEST_TOKEN=$(openssl rand -hex 32)
 VIEW_TOKEN=$(openssl rand -hex 32)
 EOF
 
 # Tokens für die spätere Verwendung ausgeben:
-sudo grep -E '^(INGEST|VIEW)_TOKEN=' /etc/epf-cockpit-web.env
+sudo grep -E '^(INGEST|VIEW)_TOKEN=' /opt/epf-cockpit-web/.env
 ```
 
 Speichere beide Tokens in deinem Passwort-Manager — die App braucht
@@ -98,7 +99,7 @@ sudo certbot --nginx -d cockpit.3dns.eu
 curl -i https://cockpit.3dns.eu/api/state
 
 # Mit Token → 200 + JSON
-TOKEN=$(sudo grep VIEW_TOKEN= /etc/epf-cockpit-web.env | cut -d= -f2)
+TOKEN=$(sudo grep ^VIEW_TOKEN= /opt/epf-cockpit-web/.env | cut -d= -f2)
 curl -i "https://cockpit.3dns.eu/api/state?token=$TOKEN"
 
 # Health-Endpoint immer offen
@@ -110,7 +111,7 @@ curl -i https://cockpit.3dns.eu/healthz
 In der App unter *Einstellungen → Live-Streaming an Dashboard*:
 
 - **URL:** `wss://cockpit.3dns.eu/ws/ingest`
-- **Token:** der `INGEST_TOKEN`-Wert aus `/etc/epf-cockpit-web.env`
+- **Token:** der `INGEST_TOKEN`-Wert aus `/opt/epf-cockpit-web/.env`
 - **Switch:** an
 
 Im Browser (Dashboard + OBS-Widget):
@@ -131,13 +132,13 @@ Standardziel ist `webapps:/opt/epf-cockpit-web` (SSH-Alias aus `~/.ssh/config`),
 überschreibbar per `DEPLOY_HOST`, `DEPLOY_DIR`, `DEPLOY_SERVICE`, `KEEP_BACKUPS`.
 
 - Vor jedem Deploy landen ein Code-Snapshot und ein konsistentes SQLite-Backup
-  (`sqlite3 .backup`, WAL-sicher) in `$DEPLOY_DIR/.backups/` — die letzten 5
-  werden behalten.
+  (`sqlite3 .backup`, WAL-sicher) in `$DEPLOY_DIR/.backups/` — nur die letzte
+  Sicherung wird behalten.
 - `data/`, `.env` und `node_modules/` auf dem Server werden nie überschrieben.
 - `npm ci --omit=dev` läuft nur, wenn sich `package-lock.json` geändert hat —
-  und zwar mit der Node-Binary aus `ExecStart` der systemd-Unit. Wichtig, wenn
-  im SSH-PATH eine andere Node (z.B. nvm) vorne steht: sonst baut
-  `better-sqlite3` gegen die falsche ABI und der Service startet nicht.
+  und zwar mit der Node-Binary aus `ExecStart` der systemd-Unit.
+- Die systemd-Unit tauscht das Skript nicht aus. Hat sie sich geändert, einmal
+  von Hand nach `/etc/systemd/system/` kopieren und `systemctl daemon-reload`.
 - Antwortet `/healthz` nach dem Neustart nicht, rollt das Skript automatisch
   auf den Snapshot (Code + alte `node_modules`) zurück.
 

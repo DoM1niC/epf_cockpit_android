@@ -1,11 +1,11 @@
 {
   "name": "epf-cockpit-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Telemetry dashboard for the EPF Cockpit Android e-scooter app. Receives live BLE telemetry over WebSocket, stores in SQLite, serves live dashboard / OBS widget / trip history views.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "node --watch src/server.js",
@@ -13,7 +13,7 @@
     "build:vendor": "node scripts/copy-vendor.js",
     "build": "npm run build:vendor && npm run build:css",
     "start": "node src/server.js",
-    "test": "DB_PATH=:memory: node --test test/"
+    "test": "DB_PATH=:memory: node --test --test-timeout=20000 test/"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

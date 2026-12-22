@@ -788,9 +788,11 @@
     // Tile-Layer-Set (alle frei, kein API-Key). Satellit default — der User
     // erkennt seine Strecke darin deutlich besser als auf flacher Strasse.
     // "Straße" wird im dunklen Theme per CSS-Filter abgedunkelt (.tiles-themed).
+    // referrerPolicy: siehe UI.TILE_REFERRER.
     const layers = {
-      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
+        referrerPolicy: UI.TILE_REFERRER,
         className: 'tiles-themed',
         attribution: '© OpenStreetMap contributors',
       }),
@@ -803,6 +805,7 @@
       ),
       topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
         maxZoom: 17,
+        referrerPolicy: UI.TILE_REFERRER,
         attribution: 'Map data: © OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)',
       }),
     };

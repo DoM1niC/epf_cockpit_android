@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1.27
 #
-# EPF Cockpit Web — Node 22 + Express + better-sqlite3 + Tailwind.
+# EPF Cockpit Web — Node 26 + Express + better-sqlite3 + Tailwind.
 # Multi-stage: builder installiert Deps + baut Tailwind, runtime hat nur
 # was zur Laufzeit gebraucht wird (kein g++, kein npm-Cache, keine dev-Deps).
 
 # ---------- builder ----------
-FROM node:22-bookworm-slim AS builder
+FROM node:26-trixie-slim AS builder
 
 WORKDIR /app
 
@@ -31,7 +31,7 @@ RUN npm run build
 RUN npm prune --omit=dev
 
 # ---------- runtime ----------
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-trixie-slim AS runtime
 
 WORKDIR /app
 
@@ -57,7 +57,7 @@ ENV NODE_ENV=production \
 EXPOSE 8787
 
 # Health-Probe gegen den public /healthz endpoint. fetch() ist seit Node 18
-# global; Node 22 hier garantiert.
+# global.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:${PORT:-8787}/healthz').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"
 

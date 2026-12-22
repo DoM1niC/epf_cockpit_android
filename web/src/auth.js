@@ -8,7 +8,7 @@
 // behaviour). If it's set we enforce strictly. Tokens are compared with
 // crypto.timingSafeEqual to keep token-extraction attacks impractical.
 
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 const INGEST_TOKEN = (process.env.INGEST_TOKEN || '').trim();
 const VIEW_TOKEN   = (process.env.VIEW_TOKEN   || '').trim();
@@ -16,12 +16,22 @@ const VIEW_TOKEN   = (process.env.VIEW_TOKEN   || '').trim();
 export const ingestAuthEnabled = INGEST_TOKEN.length > 0;
 export const viewAuthEnabled   = VIEW_TOKEN.length   > 0;
 
-/** Constant-time equality check. Returns false for any length mismatch. */
+const digest = (s) => createHash('sha256').update(s, 'utf8').digest();
+
+/**
+ * Constant-time equality check. Verglichen werden die SHA-256-Digests: die sind
+ * immer gleich lang. Ein Vergleich der Rohbytes würde bei Nicht-ASCII-Zeichen
+ * werfen (gleiche String-, aber andere Byte-Länge) — und eine Exception im
+ * Upgrade-Handler reißt den ganzen Prozess mit.
+ */
 function tokenEq(actual, expected) {
   if (typeof actual !== 'string' || typeof expected !== 'string') return false;
-  if (actual.length !== expected.length) return false;
-  // timingSafeEqual throws if Buffer lengths differ, but we just verified equal length.
-  return timingSafeEqual(Buffer.from(actual, 'utf8'), Buffer.from(expected, 'utf8'));
+  return timingSafeEqual(digest(actual), digest(expected));
+}
+
+/** decodeURIComponent, das bei kaputter Prozent-Kodierung nicht wirft. */
+function safeDecode(v) {
+  try { return decodeURIComponent(v); } catch { return null; }
 }
 
 /**
@@ -45,7 +55,7 @@ function extractToken(req) {
   if (cookie) {
     for (const part of cookie.split(';')) {
       const [k, v] = part.trim().split('=');
-      if (k === 'epf_token' && v) return decodeURIComponent(v);
+      if (k === 'epf_token' && v) return safeDecode(v);
     }
   }
   return null;
@@ -61,6 +71,20 @@ export function checkViewAuth(req) {
   if (!viewAuthEnabled) return true;
   const presented = extractToken(req);
   return presented != null && tokenEq(presented, VIEW_TOKEN);
+}
+
+/**
+ * Für Endpunkte, die das Smartphone (INGEST_TOKEN) UND das Dashboard
+ * (VIEW_TOKEN) benutzen. Es zählt nur ein tatsächlich vorgelegtes, gültiges
+ * Token: Eine offene Ansicht (VIEW_TOKEN leer) darf den Schreibzugriff nicht
+ * mit öffnen, sobald ein INGEST_TOKEN gesetzt ist.
+ */
+export function checkAnyToken(req) {
+  if (!ingestAuthEnabled) return true;
+  const presented = extractToken(req);
+  if (presented == null) return false;
+  return tokenEq(presented, INGEST_TOKEN)
+    || (viewAuthEnabled && tokenEq(presented, VIEW_TOKEN));
 }
 
 /** Express middleware enforcing VIEW_TOKEN. Use for HTML pages and /api/*. */

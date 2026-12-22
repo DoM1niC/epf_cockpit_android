@@ -17,6 +17,7 @@ export const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS trips (
@@ -60,7 +61,8 @@ db.exec(`
     PRIMARY KEY (trip_id, ts),
     FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
   );
-  CREATE INDEX IF NOT EXISTS idx_trip_locations_trip ON trip_locations(trip_id);
+  -- Doppelt: der PRIMARY KEY (trip_id, ts) deckt die Suche nach trip_id ab.
+  DROP INDEX IF EXISTS idx_trip_locations_trip;
 
   -- Vom User vergebener Anzeigename pro Scooter (Key = BLE-MAC). Wird vom
   -- Smartphone via PUT /api/scooter-name gepushed und beim Setup auf einem
@@ -112,7 +114,7 @@ const stmts = {
     SELECT id, started_at, ended_at, distance_km, energy_wh,
            max_speed_kmh, avg_speed_kmh, duration_s, scooter_name
       FROM trips
-     WHERE started_at BETWEEN @from AND @to
+     WHERE started_at >= @from AND started_at < @to
      ORDER BY started_at DESC
      LIMIT @limit
   `),

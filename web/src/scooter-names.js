@@ -5,26 +5,24 @@
 //
 // Auth-Modell: der Endpoint akzeptiert sowohl INGEST_TOKEN (was das
 // Smartphone fuers Streaming hat) als auch VIEW_TOKEN (was das Dashboard
-// nutzt). Beide Tokens optional — wenn keiner gesetzt ist, ist der
-// Endpoint offen (single-user Default wie bei /ws/ingest).
+// nutzt). Ist kein INGEST_TOKEN gesetzt, ist der Endpoint offen (single-user
+// Default wie bei /ws/ingest).
 
-import { Router } from 'express';
-import express from 'express';
+import express, { Router } from 'express';
 import { getScooterName, upsertScooterName } from './db.js';
-import { checkIngestAuth, checkViewAuth, ingestAuthEnabled, viewAuthEnabled } from './auth.js';
+import { checkAnyToken } from './auth.js';
 
 export const scooterNames = Router();
 
-// Body-Parser nur lokal mounten — der Rest der App benutzt aktuell kein
-// JSON-Body, also halten wir es ge-scoped.
-scooterNames.use(express.json({ limit: '4kb' }));
-
 function requireAnyToken(req, res, next) {
-  // Wenn beide Auth-Sides offen sind, kein Auth-Check.
-  if (!ingestAuthEnabled && !viewAuthEnabled) return next();
-  if (checkIngestAuth(req) || checkViewAuth(req)) return next();
+  if (checkAnyToken(req)) return next();
   res.status(401).json({ error: 'token_required' });
 }
+
+// Body-Parser nur lokal mounten — der Rest der App benutzt aktuell kein
+// JSON-Body, also halten wir es ge-scoped. Erst nach dem Token-Check, damit
+// ohne Token kein Body gelesen wird.
+scooterNames.use(requireAnyToken, express.json({ limit: '4kb' }));
 
 function isValidAddress(addr) {
   return typeof addr === 'string' && addr.trim().length > 0 && addr.length <= 64;
@@ -34,7 +32,7 @@ function isValidName(name) {
   return typeof name === 'string' && name.trim().length > 0 && name.length <= 128;
 }
 
-scooterNames.get('/', requireAnyToken, (req, res) => {
+scooterNames.get('/', (req, res) => {
   const address = (req.query.address ?? '').toString().trim();
   if (!isValidAddress(address)) {
     res.status(400).json({ error: 'address_required' });
@@ -48,7 +46,7 @@ scooterNames.get('/', requireAnyToken, (req, res) => {
   res.json(row);
 });
 
-scooterNames.put('/', requireAnyToken, (req, res) => {
+scooterNames.put('/', (req, res) => {
   const body = req.body ?? {};
   const address = typeof body.address === 'string' ? body.address.trim() : '';
   const nameRaw = typeof body.name === 'string' ? body.name : '';

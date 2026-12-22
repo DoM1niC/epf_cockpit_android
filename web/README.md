@@ -13,7 +13,7 @@ browser views:
 
 ## Prerequisites
 
-- **Node.js 22+** (uses native `--watch` and Express 5)
+- **Node.js 26+**
 - npm 10+
 
 ## Quick start
@@ -26,7 +26,7 @@ npm run build                  # copies uPlot dist + builds Tailwind
 npm start                      # http://localhost:8787
 ```
 
-For development with auto-reload (Node 22 built-in watch mode):
+For development with auto-reload (built-in watch mode):
 
 ```bash
 npm run dev

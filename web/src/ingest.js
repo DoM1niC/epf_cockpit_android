@@ -9,8 +9,12 @@ import {
 import {
   getCurrentTripId, handleTripStart, handleTripEnd, handleTripCancel
 } from './trips.js';
+import { keepAlive } from './heartbeat.js';
 
-const wss = new WebSocketServer({ noServer: true });
+// Größter Frame ist trip_end mit allen Waypoints (~100 Byte je Punkt), 16 MiB
+// reichen für mehr als einen ganzen Tag im Sekundentakt.
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
+keepAlive(wss);
 
 // Track the scooter name from the most recent hello/state for trip rows.
 let lastScooterName = null;

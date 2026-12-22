@@ -5,7 +5,7 @@
 //    Telemetrie, die zu einer Fahrt gehört, bleibt dauerhaft erhalten.
 //  - Nie finalisierte Fahrten, die älter als 24 h sind, werden verworfen.
 
-import { pruneUnlinkedTelemetryBatch, pruneStaleUnfinishedTrips } from './db.js';
+import { db, pruneUnlinkedTelemetryBatch, pruneStaleUnfinishedTrips } from './db.js';
 import { getCurrentTripId } from './trips.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -39,6 +39,9 @@ export async function runMaintenance(now = Date.now()) {
     if (trips > 0) console.log(`[maintenance] ${trips} nie beendete Fahrt(en) verworfen`);
     const rows = await pruneTelemetry(now);
     if (rows > 0) console.log(`[maintenance] ${rows} alte Telemetrie-Zeilen ohne Fahrt gelöscht`);
+    // Planer-Statistik auffrischen und die WAL-Datei wieder klein machen.
+    db.pragma('optimize');
+    db.pragma('wal_checkpoint(TRUNCATE)');
   } catch (err) {
     console.warn('[maintenance] failed:', err.message);
   }

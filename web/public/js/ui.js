@@ -280,7 +280,14 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(cb).catch(() => {});
   }
 
+  // OpenStreetMap beantwortet Kachel-Anfragen ohne Referer mit einem
+  // "Access blocked"-Bild. Der Reverse Proxy setzt für die Seite no-referrer
+  // (das Token steht in der URL) — für die Kacheln deshalb gezielt nur den
+  // Origin mitschicken, nie Pfad oder Query.
+  const TILE_REFERRER = 'strict-origin';
+
   window.EpfUi = {
+    TILE_REFERRER,
     // Theme
     mode: () => mode,
     theme: resolvedTheme,

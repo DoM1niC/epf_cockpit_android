@@ -402,7 +402,8 @@
     });
 
     // Im dunklen Theme per CSS-Filter abgedunkelt (.tiles-themed).
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      referrerPolicy: UI.TILE_REFERRER,
       attribution: '© OpenStreetMap contributors',
       maxZoom: 19,
       className: 'tiles-themed',
@@ -567,12 +568,15 @@
     activeFilter = entry;
   }
 
+  function nextDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+  }
   function dayRange(offsetDays) {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
     d.setHours(0, 0, 0, 0);
-    const from = d.getTime();
-    return [from, from + 86_400_000];
+    // Tag+1 statt +24 h: Tage mit Zeitumstellung haben 23 oder 25 Stunden.
+    return [d.getTime(), nextDay(d)];
   }
   function slidingRange(ms) {
     const to = Date.now();
@@ -632,7 +636,7 @@
   // sieht und der Chip aktiv bleibt. "Bis" inklusiv: exklusive Obergrenze ist
   // Tag+1 um 00:00.
   function applyCustomEntry(entry, fromMs, toMs, fromIso, toIso) {
-    const toExclusive = toMs + 86_400_000;
+    const toExclusive = nextDay(new Date(toMs));
     entry.label = fromMs === toMs
       ? `Eigener Zeitraum: ${formatLabelDate(fromMs)}`
       : `Eigener Zeitraum: ${formatLabelDate(fromMs)} – ${formatLabelDate(toMs)}`;
@@ -758,7 +762,10 @@
     return from === to ? from : `${from} – ${to}`;
   }
 
+  let loadSeq = 0;
   async function load() {
+    // Schnelle Filterwechsel: nur die Antwort der letzten Anfrage zählt.
+    const seq = ++loadSeq;
     setStatus('Lade…');
     emptyMsg.classList.add('hidden');
     list.querySelectorAll('article[data-trip-id]').forEach(a => { disposeTripChart(a); disposeTripMap(a); });
@@ -771,6 +778,7 @@
       const r = await window.EpfAuth.fetchAuthed(url);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const { trips } = await r.json();
+      if (seq !== loadSeq) return;
       if (!trips || trips.length === 0) {
         if (aggHost) aggHost.hidden = true;
         emptyMsg.classList.remove('hidden');
@@ -782,6 +790,7 @@
       renderAggregates(trips);
       setStatus(rangeLabel());
     } catch (err) {
+      if (seq !== loadSeq) return;
       console.error(err);
       if (aggHost) aggHost.hidden = true;
       list.innerHTML = '<div class="card notice notice-error">Fehler beim Laden der Fahrten. Bitte Seite neu laden.</div>';

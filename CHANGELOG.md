@@ -5,6 +5,18 @@ Neueste Einträge oben.
 
 ## 2026-12-22
 
+### Web-Dashboard
+
+- **Straßenkarten laden wieder.** OpenStreetMap lehnt Anfragen ohne Herkunft ab,
+  und genau die hat der Webserver unterdrückt.
+- **Der Server ließ sich ohne Anmeldung zum Absturz bringen**: über ein kaputtes
+  Cookie, bestimmte Tokens und ungültige WebSocket-Daten. Alle drei Wege sind zu.
+- Scooter-Namen konnte jeder ändern, wenn nur der App-Token gesetzt war. Jetzt
+  braucht es dafür einen gültigen Token.
+- Langsame oder abgerissene Zuschauer werden getrennt, statt den Speicher zu
+  füllen; Tage mit Zeitumstellung werden im Verlauf richtig gefiltert.
+- Läuft mit Node 26 unter einem eigenen Benutzer statt als root.
+
 ### Behoben
 
 - **Parken und Modus waren über Kachel und Widget auch während der Fahrt

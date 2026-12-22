@@ -7,15 +7,15 @@
 #   DEPLOY_HOST=host DEPLOY_DIR=/srv/epf DEPLOY_SERVICE=epf-cockpit-web web/deploy/deploy.sh
 #
 # Ablauf:
-#   1. lokal: Tailwind-CSS bauen (public/dist ist gitignored, Vendor-Files liegen im Repo)
+#   1. lokal: Tests, Tailwind-CSS bauen (public/dist ist gitignored, Vendor-Files liegen im Repo)
 #   2. remote: Snapshot des bisherigen Codes + konsistentes SQLite-Backup
 #      (`sqlite3 .backup`, läuft auch bei aktivem WAL) nach $DEPLOY_DIR/.backups/
 #   3. src/ public/ scripts/ deploy/ + package*.json per tar über SSH in ein
 #      Staging-Verzeichnis, dann Austausch (entfernte Dateien verschwinden mit) —
 #      data/, .env und node_modules auf dem Server werden nie angefasst
 #   4. `npm ci --omit=dev` nur wenn sich package-lock.json geändert hat, und zwar
-#      mit der Node-Binary aus der systemd-Unit (sonst baut better-sqlite3 gegen
-#      eine falsche Node-ABI, z.B. wenn nvm im SSH-PATH vorne steht)
+#      mit der Node-Binary aus der systemd-Unit; ohne Install-Skripte, denn
+#      better-sqlite3 bringt fertige Binaries mit
 #   5. Service neu starten + /healthz prüfen; schlägt das fehl, wird automatisch
 #      auf den Snapshot zurückgerollt
 #
@@ -27,7 +27,7 @@ set -euo pipefail
 DEPLOY_HOST="${DEPLOY_HOST:-webapps}"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/epf-cockpit-web}"
 DEPLOY_SERVICE="${DEPLOY_SERVICE:-epf-cockpit-web}"
-KEEP_BACKUPS="${KEEP_BACKUPS:-5}"
+KEEP_BACKUPS="${KEEP_BACKUPS:-1}"
 
 DRY_RUN=0
 for arg in "$@"; do
@@ -48,6 +48,8 @@ if [[ ! -d node_modules ]]; then
   log "node_modules fehlt — npm ci"
   npm ci --no-audit --no-fund
 fi
+log "Tests"
+npm test --silent
 log "Baue CSS (Tailwind)"
 npm run --silent build:css
 for f in public/dist/app.css public/vendor/uplot/uPlot.iife.min.js public/vendor/leaflet/leaflet.js; do
@@ -158,7 +160,7 @@ NEW_LOCK="$(sha256sum package-lock.json | cut -d' ' -f1)"
 if [[ "$OLD_LOCK" != "$NEW_LOCK" || ! -d node_modules ]]; then
   echo "package-lock.json geändert — npm ci --omit=dev"
   if [[ -d node_modules ]]; then mv node_modules ".backups/node_modules-$TS"; MODULES_SWAPPED=1; fi
-  npm ci --omit=dev --no-audit --no-fund || rollback "npm ci fehlgeschlagen"
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund || rollback "npm ci fehlgeschlagen"
 else
   echo "package-lock.json unverändert — node_modules bleibt"
 fi
