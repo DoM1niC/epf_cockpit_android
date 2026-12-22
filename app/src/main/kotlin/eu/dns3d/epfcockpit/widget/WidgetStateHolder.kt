@@ -2,8 +2,8 @@ package eu.dns3d.epfcockpit.widget
 
 /**
  * Letzter bekannter Roller-Zustand für Widget + Quick-Tile. Wird vom
- * [eu.dns3d.epfcockpit.service.EpfConnectionService] bei jedem Telemetrie-
- * Tick aktualisiert. TileService.onStartListening liest den Snapshot um
+ * [eu.dns3d.epfcockpit.service.EpfConnectionService] bei jeder Zustands-
+ * änderung aktualisiert. TileService.onStartListening liest den Snapshot um
  * sofort den richtigen Label zu zeigen, statt erst auf den nächsten Push
  * zu warten.
  */

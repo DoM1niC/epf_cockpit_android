@@ -11,7 +11,7 @@ import eu.dns3d.epfcockpit.service.EpfConnectionService
 /**
  * Quick-Tile (Status-Bar Schnelleinstellungen): 1-Klick Roller entsperren /
  * sperren, je nach aktuellem Park-Zustand. Label und Status werden aus dem
- * [WidgetStateHolder] gelesen (vom FGS bei jedem Telemetrie-Tick aktualisiert),
+ * [WidgetStateHolder] gelesen (vom FGS bei jeder Zustandsänderung aktualisiert),
  * der Klick togglet via ACTION_TOGGLE_PARK.
  *
  * Lifecycle: onStartListening läuft sobald der User die Schnelleinstellungen

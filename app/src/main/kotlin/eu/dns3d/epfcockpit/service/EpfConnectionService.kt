@@ -72,6 +72,16 @@ class EpfConnectionService : Service() {
     /** Zuletzt gepostete Notification — NMS verwirft >5 Updates/s, also nur bei Änderung posten. */
     private var lastNotificationKey: String? = null
 
+    /** Zuletzt an Widget + Kacheln gemeldeter Zustand; null = beim nächsten Frame neu melden. */
+    private var lastWidgetState: WidgetState? = null
+
+    private data class WidgetState(
+        val connected: Boolean,
+        val authenticated: Boolean,
+        val parking: Boolean?,
+        val rideModeStand: Boolean,
+    )
+
     /** Zusammengefasster Observer-State (combine hat kein Quintuple). */
     private data class ObsState(
         val t: Telemetry?,
@@ -107,24 +117,17 @@ class EpfConnectionService : Service() {
                         renderNotification(t, c, r)
                     }
                     // Home-Widget + Quick-Tile mit aktuellem Park/Mode-Zustand fuettern.
-                    val isConnected = c is ConnectionState.Connected
-                    val isAuth = (c as? ConnectionState.Connected)?.authenticated == true
-                    WidgetStateHolder.update(
-                        connected = isConnected,
-                        authenticated = isAuth,
-                        parking = park,
-                        rideModeStand = s.rideModeStand,
+                    // Nur bei Änderung: das hier läuft für jedes Telemetrie-Frame,
+                    // auch stundenlang bei Display aus, und jeder Push kostet
+                    // mehrere Binder-Aufrufe (Launcher, SystemUI).
+                    pushWidgetState(
+                        WidgetState(
+                            connected = c is ConnectionState.Connected,
+                            authenticated = (c as? ConnectionState.Connected)?.authenticated == true,
+                            parking = park,
+                            rideModeStand = s.rideModeStand,
+                        )
                     )
-                    UnlockWidgetProvider.pushState(
-                        context = this@EpfConnectionService,
-                        connected = isConnected,
-                        authenticated = isAuth,
-                        parking = park,
-                        rideModeStand = s.rideModeStand,
-                    )
-                    UnlockTileService.requestRefresh(this@EpfConnectionService)
-                    // Die Licht-Kachel hängt auch an Verbindung + Park-Zustand.
-                    LightTileService.requestRefresh(this@EpfConnectionService)
                 }
         }
         // Licht-Zustand für die Licht-Kachel (eigener Collector: combine oben ist voll).
@@ -134,6 +137,27 @@ class EpfConnectionService : Service() {
                 LightTileService.requestRefresh(this@EpfConnectionService)
             }
         }
+    }
+
+    private fun pushWidgetState(state: WidgetState) {
+        if (state == lastWidgetState) return
+        lastWidgetState = state
+        WidgetStateHolder.update(
+            connected = state.connected,
+            authenticated = state.authenticated,
+            parking = state.parking,
+            rideModeStand = state.rideModeStand,
+        )
+        UnlockWidgetProvider.pushState(
+            context = this,
+            connected = state.connected,
+            authenticated = state.authenticated,
+            parking = state.parking,
+            rideModeStand = state.rideModeStand,
+        )
+        UnlockTileService.requestRefresh(this)
+        // Die Licht-Kachel hängt auch an Verbindung + Park-Zustand.
+        LightTileService.requestRefresh(this)
     }
 
     private fun renderNotification(t: Telemetry?, c: ConnectionState, r: ReconnectStatus) {
@@ -173,6 +197,9 @@ class EpfConnectionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Kacheln springen beim Tippen optimistisch um. Ändert die Aktion am Ende
+        // nichts, muss der echte Zustand trotzdem noch einmal raus.
+        if (intent?.action != null) lastWidgetState = null
         // Quick-Tile / Widget / Notification-Actions.
         when (intent?.action) {
             ACTION_UNLOCK -> handleAction { ble.setParking(false) }
@@ -253,6 +280,14 @@ class EpfConnectionService : Service() {
         Log.i(TAG, "task removed — full shutdown")
         // 1) BLE sauber trennen (Heartbeat-Job stoppt, Episode endet, requestDisconnect)
         runCatching { ble.disconnect() }
+        //    Das Home-Widget bliebe sonst bis zur nächsten Verbindung auf
+        //    „Sperren“/„Entsperren“ stehen.
+        pushWidgetState(
+            WidgetState(
+                connected = false, authenticated = false, parking = null,
+                rideModeStand = WidgetStateHolder.rideModeStand,
+            )
+        )
         // 2) Notifications explizit entfernen, BEVOR der Process stirbt.
         //    Ohne STOP_FOREGROUND_REMOVE bleibt sie kurz als "Cockpit getrennt"
         //    sichtbar weil der NotificationManager noch nichts vom Service-

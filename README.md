@@ -160,7 +160,7 @@ Material-3-Expressive-Dashboard mit dynamischem Farbschema.
   getrennt verbindet ein Tipp).
 - **Home-Widget** (3×1) mit zwei Buttons: **Entsperren ↔ Sperren** (Label
   flippt nach Park-Zustand) und **Modus: Stand / Kick** (toggle). Updates
-  bei jedem Telemetrie-Frame, also fast live.
+  bei jeder Zustandsänderung, also fast live.
 - Tile- oder Widget-Klick im getrennten Zustand verbindet nur (ohne Park-
   Befehl — der Park-Zustand ist dann unbekannt). Befehle bei laufendem
   Verbindungsaufbau warten bis zu 20 s auf BLE-Auth — funktioniert also auch

@@ -25,11 +25,16 @@ class UnlockWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        // Erst-Render direkt nach Widget-Add: neutral, zeigt "Cockpit?" bis
-        // der FGS einen echten State pushed.
-        appWidgetIds.forEach { id ->
-            appWidgetManager.updateAppWidget(id, buildViews(context, State.UNKNOWN))
+        // Erst-Render direkt nach Widget-Add: läuft gerade eine Verbindung, gleich
+        // der echte Zustand (der FGS meldet sich erst bei der nächsten Änderung),
+        // sonst neutral "Cockpit?".
+        val views = if (WidgetStateHolder.connected) {
+            buildViews(context, stateOf(connected = true, WidgetStateHolder.authenticated, WidgetStateHolder.parking),
+                WidgetStateHolder.rideModeStand)
+        } else {
+            buildViews(context, State.UNKNOWN)
         }
+        appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
     }
 
     companion object {
@@ -41,12 +46,7 @@ class UnlockWidgetProvider : AppWidgetProvider() {
             parking: Boolean?,
             rideModeStand: Boolean,
         ) {
-            val state = when {
-                !connected || !authenticated -> State.DISCONNECTED
-                parking == true -> State.PARKED
-                parking == false -> State.UNPARKED
-                else -> State.UNKNOWN
-            }
+            val state = stateOf(connected, authenticated, parking)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
                 ComponentName(context, UnlockWidgetProvider::class.java)
@@ -57,6 +57,13 @@ class UnlockWidgetProvider : AppWidgetProvider() {
         }
 
         private enum class State { UNKNOWN, DISCONNECTED, PARKED, UNPARKED }
+
+        private fun stateOf(connected: Boolean, authenticated: Boolean, parking: Boolean?): State = when {
+            !connected || !authenticated -> State.DISCONNECTED
+            parking == true -> State.PARKED
+            parking == false -> State.UNPARKED
+            else -> State.UNKNOWN
+        }
 
         private fun buildViews(
             context: Context,

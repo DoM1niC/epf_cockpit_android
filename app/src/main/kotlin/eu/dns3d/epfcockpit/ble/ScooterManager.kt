@@ -25,7 +25,7 @@ import no.nordicsemi.android.ble.observer.ConnectionObserver
  */
 class ScooterManager(context: Context) : BleManager(context) {
 
-    private val tag = "ScooterManager"
+    private val tag = LOG_TAG
 
     private var lowTx: android.bluetooth.BluetoothGattCharacteristic? = null
     private var lowRx: android.bluetooth.BluetoothGattCharacteristic? = null
@@ -91,7 +91,15 @@ class ScooterManager(context: Context) : BleManager(context) {
         })
     }
 
-    override fun getMinLogPriority() = Log.VERBOSE
+    /**
+     * Nordic schreibt jedes Notify und jeden Write samt Hex-Dump ins Log. Bei
+     * stehender Verbindung sind das etliche Zeilen pro Sekunde, stundenlang —
+     * im Release dort deshalb nur Warnungen (der HCI-Status eines Abrisses ist
+     * eine: „Error: (0x13): …“). Der Verbindungsaufbau bleibt ausführlich. Alles
+     * mitlesen: `adb shell setprop log.tag.ScooterManager VERBOSE`.
+     */
+    override fun getMinLogPriority(): Int =
+        if (BuildConfig.DEBUG || !isReady || Log.isLoggable(LOG_TAG, Log.VERBOSE)) Log.VERBOSE else Log.WARN
     override fun log(priority: Int, message: String) { Log.println(priority, tag, message) }
 
     override fun isRequiredServiceSupported(gatt: BluetoothGatt): Boolean {
@@ -182,7 +190,8 @@ class ScooterManager(context: Context) : BleManager(context) {
             Log.w(tag, "sendAt: highTx is null (not connected?)")
             return
         }
-        Log.i(tag, "sendAt: ${payload.toString(Charsets.US_ASCII)}")
+        // Die PIN (AT+PWD[…], AT+PWDM[…]) gehört nicht ins Log.
+        Log.i(tag, "sendAt: ${payload.toString(Charsets.US_ASCII).replace(PIN_IN_AT, "$1[…]")}")
         writeCharacteristic(
             char, Data(payload),
             android.bluetooth.BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
@@ -205,5 +214,10 @@ class ScooterManager(context: Context) : BleManager(context) {
     fun requestDisconnect() {
         disconnectRequested = true
         disconnect().enqueue()
+    }
+
+    private companion object {
+        const val LOG_TAG = "ScooterManager"
+        val PIN_IN_AT = Regex("""^(AT\+PWDM?)\[.*\]""")
     }
 }
