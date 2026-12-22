@@ -40,9 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -72,6 +69,8 @@ import com.google.accompanist.permissions.rememberPermissionState
 import eu.dns3d.epfcockpit.data.DashboardLayout
 import eu.dns3d.epfcockpit.data.ThemeMode
 import eu.dns3d.epfcockpit.streaming.TelemetryStreamer
+import eu.dns3d.epfcockpit.ui.components.Choice
+import eu.dns3d.epfcockpit.ui.components.ChoiceGroup
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
@@ -226,20 +225,15 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                val options = listOf(
-                    ThemeMode.SYSTEM to "System",
-                    ThemeMode.LIGHT to "Light",
-                    ThemeMode.DARK to "Dark",
+                ChoiceGroup(
+                    options = listOf(
+                        Choice(ThemeMode.SYSTEM, "System"),
+                        Choice(ThemeMode.LIGHT, "Light"),
+                        Choice(ThemeMode.DARK, "Dark"),
+                    ),
+                    selected = state.themeMode,
+                    onSelect = vm::setThemeMode,
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { i, (mode, label) ->
-                        SegmentedButton(
-                            selected = state.themeMode == mode,
-                            onClick = { vm.setThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                        ) { Text(label) }
-                    }
-                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Dynamische Farben (Material You / Monet) bleiben aktiv. " +
@@ -250,21 +244,16 @@ fun SettingsScreen(
             }
 
             SectionCard("Dashboard-Layout", leadingIcon = Icons.Filled.Dashboard) {
-                val layoutOptions = listOf(
-                    DashboardLayout.STANDARD to "Standard",
-                    DashboardLayout.KOMPAKT to "Kompakt",
-                    DashboardLayout.FAHRT to "Fahrt",
-                    DashboardLayout.DATEN to "Daten",
+                ChoiceGroup(
+                    options = listOf(
+                        Choice(DashboardLayout.STANDARD, "Standard"),
+                        Choice(DashboardLayout.KOMPAKT, "Kompakt"),
+                        Choice(DashboardLayout.FAHRT, "Fahrt"),
+                        Choice(DashboardLayout.DATEN, "Daten"),
+                    ),
+                    selected = state.dashboardLayout,
+                    onSelect = vm::setDashboardLayout,
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    layoutOptions.forEachIndexed { i, (mode, label) ->
-                        SegmentedButton(
-                            selected = state.dashboardLayout == mode,
-                            onClick = { vm.setDashboardLayout(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(i, layoutOptions.size),
-                        ) { Text(label) }
-                    }
-                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     layoutHint(state.dashboardLayout),

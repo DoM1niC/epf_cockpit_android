@@ -42,9 +42,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -65,6 +62,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.dns3d.epfcockpit.ble.Telemetry
 import eu.dns3d.epfcockpit.data.DashboardLayout
+import eu.dns3d.epfcockpit.ui.components.Choice
+import eu.dns3d.epfcockpit.ui.components.ChoiceGroup
 import eu.dns3d.epfcockpit.ui.dashboard.components.BatteryRing
 import eu.dns3d.epfcockpit.ui.dashboard.components.SpeedGauge
 import eu.dns3d.epfcockpit.ui.dashboard.components.StatTile
@@ -703,23 +702,15 @@ private fun BlinkertonSwitch(
 @Composable
 private fun RideModeRow(controls: DashControls) {
     // Wie beim Parken: ohne bekannten Zustand (keine Verbindung) gesperrt.
-    val enabled = controls.parking != null && !controls.locked
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        SegmentedButton(
-            selected = controls.rideMode == RideMode.Stand,
-            onClick = { controls.onRideModeChange(RideMode.Stand) },
-            enabled = enabled,
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            icon = { Icon(Icons.Filled.PowerSettingsNew, contentDescription = null) },
-        ) { Text("Stand Stop") }
-        SegmentedButton(
-            selected = controls.rideMode == RideMode.Kickstart,
-            onClick = { controls.onRideModeChange(RideMode.Kickstart) },
-            enabled = enabled,
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            icon = { Icon(Icons.AutoMirrored.Filled.DirectionsRun, contentDescription = null) },
-        ) { Text("Kick Start") }
-    }
+    ChoiceGroup(
+        options = listOf(
+            Choice(RideMode.Stand, "Stand Stop", Icons.Filled.PowerSettingsNew),
+            Choice(RideMode.Kickstart, "Kick Start", Icons.AutoMirrored.Filled.DirectionsRun),
+        ),
+        selected = controls.rideMode,
+        onSelect = controls.onRideModeChange,
+        enabled = controls.parking != null && !controls.locked,
+    )
 }
 
 @Composable
