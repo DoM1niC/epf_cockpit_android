@@ -9,12 +9,18 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.dataStore by preferencesDataStore(name = "epf_settings")
+
+/** PIN und Streaming-Token, getrennt von den übrigen Einstellungen, weil sie nicht ins Backup sollen. */
+private val Context.secretStore by preferencesDataStore(
+    name = SECRETS_STORE_NAME,
+    produceMigrations = { listOf(SecretsMigration(it.dataStore)) },
+)
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -31,7 +37,8 @@ enum class DashboardLayout { STANDARD, KOMPAKT, FAHRT, DATEN }
  * App-level preferences. PIN is intentionally NOT stored encrypted — the same PIN
  * is sent in plaintext over BLE (per ZydDash analysis), so any disk encryption
  * here would be theatre. If you want stronger storage, wire EncryptedSharedPreferences
- * or `androidx.security.crypto`.
+ * or `androidx.security.crypto`. PIN and streaming token live in their own store, which is
+ * excluded from cloud backup and device transfer (see [SecretsMigration]).
  */
 @Singleton
 class SettingsStore @Inject constructor(@ApplicationContext private val context: Context) {
@@ -74,11 +81,11 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         val scooterFriendlyName: String?,
     )
 
-    val flow: Flow<Snapshot> = context.dataStore.data.map { p ->
+    val flow: Flow<Snapshot> = combine(context.dataStore.data, context.secretStore.data) { p, secrets ->
         Snapshot(
             lastScooterAddress = p[KEY_ADDRESS],
             lastScooterName = p[KEY_NAME],
-            savedPin = p[KEY_PIN],
+            savedPin = secrets[KEY_PIN],
             autoConnect = p[KEY_AUTO_CONNECT] ?: true,
             reconnectWhileLocked = p[KEY_RECONNECT_WHILE_LOCKED] ?: true,
             gear1MaxKmh = p[KEY_G1] ?: 6,
@@ -91,7 +98,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
                 ?: DashboardLayout.STANDARD,
             streamingUrl = p[KEY_STREAMING_URL]?.takeIf { it.isNotBlank() },
             streamingEnabled = p[KEY_STREAMING_ENABLED] ?: false,
-            streamingToken = p[KEY_STREAMING_TOKEN]?.takeIf { it.isNotBlank() },
+            streamingToken = secrets[KEY_STREAMING_TOKEN]?.takeIf { it.isNotBlank() },
             startupPromptDone = p[KEY_STARTUP_PROMPT_DONE] ?: false,
             trackLocation = p[KEY_TRACK_LOCATION] ?: false,
             trackLocationIdle = p[KEY_TRACK_LOCATION_IDLE] ?: false,
@@ -111,11 +118,11 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     }
 
     suspend fun savePin(pin: String) {
-        context.dataStore.edit { p -> p[KEY_PIN] = pin }
+        context.secretStore.edit { p -> p[KEY_PIN] = pin }
     }
 
     suspend fun clearPin() {
-        context.dataStore.edit { p -> p.remove(KEY_PIN) }
+        context.secretStore.edit { p -> p.remove(KEY_PIN) }
     }
 
     suspend fun setAutoConnect(enabled: Boolean) {
@@ -138,8 +145,10 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     }
 
     suspend fun forgetScooter() {
+        // Erst die PIN: bricht es dazwischen ab, bleibt keine PIN ohne Roller zurück.
+        clearPin()
         context.dataStore.edit { p ->
-            p.remove(KEY_ADDRESS); p.remove(KEY_NAME); p.remove(KEY_PIN)
+            p.remove(KEY_ADDRESS); p.remove(KEY_NAME)
         }
     }
 
@@ -163,7 +172,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     }
 
     suspend fun setStreamingToken(token: String?) {
-        context.dataStore.edit { p ->
+        context.secretStore.edit { p ->
             val trimmed = token?.trim().orEmpty()
             if (trimmed.isEmpty()) p.remove(KEY_STREAMING_TOKEN) else p[KEY_STREAMING_TOKEN] = trimmed
         }
@@ -212,7 +221,6 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     private companion object {
         val KEY_ADDRESS = stringPreferencesKey("scooter_address")
         val KEY_NAME = stringPreferencesKey("scooter_name")
-        val KEY_PIN = stringPreferencesKey("scooter_pin")
         val KEY_AUTO_CONNECT = booleanPreferencesKey("auto_connect")
         val KEY_RECONNECT_WHILE_LOCKED = booleanPreferencesKey("reconnect_while_locked")
         val KEY_G1 = intPreferencesKey("gear1_max_kmh")
@@ -223,7 +231,6 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         val KEY_DASHBOARD_LAYOUT = stringPreferencesKey("dashboard_layout")
         val KEY_STREAMING_URL = stringPreferencesKey("streaming_url")
         val KEY_STREAMING_ENABLED = booleanPreferencesKey("streaming_enabled")
-        val KEY_STREAMING_TOKEN = stringPreferencesKey("streaming_token")
         val KEY_STARTUP_PROMPT_DONE = booleanPreferencesKey("startup_prompt_done")
         val KEY_TRACK_LOCATION = booleanPreferencesKey("track_location")
         val KEY_TRACK_LOCATION_IDLE = booleanPreferencesKey("track_location_idle")
