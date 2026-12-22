@@ -17,9 +17,10 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -37,6 +38,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.dns3d.epfcockpit.ble.BleConstants
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PinScreen(
     onAuthenticated: () -> Unit,
@@ -102,7 +104,7 @@ fun PinScreen(
                     }
                     Spacer(Modifier.height(24.dp))
                     if (state.submitting) {
-                        CircularProgressIndicator()
+                        LoadingIndicator()
                     } else {
                         Button(
                             onClick = vm::submit,

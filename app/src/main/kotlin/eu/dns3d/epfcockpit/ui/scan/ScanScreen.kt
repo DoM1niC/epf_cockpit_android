@@ -35,12 +35,13 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -67,7 +68,7 @@ import eu.dns3d.epfcockpit.ble.ConnectionState
 import eu.dns3d.epfcockpit.ble.DiscoveredScooter
 import eu.dns3d.epfcockpit.util.bluetoothPermissions
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScanScreen(
     onConnected: () -> Unit,
@@ -181,7 +182,7 @@ fun ScanScreen(
 
             AnimatedVisibility(visible = state.scanning) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(Modifier.size(32.dp))
                     Spacer(Modifier.size(12.dp))
                     Text(
                         if (state.showAllDevices) "Scanne alle BLE-Geräte…" else "Scanne nach EPF…",
