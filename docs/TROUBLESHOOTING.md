@@ -218,7 +218,11 @@ Warum der Link überhaupt abreißt, zeigt der Disconnect-Reason:
 
 (Mit `useAutoConnect(false)` reicht Nordic den gemappten Status durch,
 `REASON_LINK_LOSS` (3) kommt nie. Den rohen Code zeigt Nordics Logzeile
-`Connection state changed with status:`.)
+`Error: (0x13): …`.)
+
+Im Release-Build protokolliert Nordic bei stehender Verbindung nur Warnungen.
+Alle Frames samt Hex-Dump: `adb shell setprop log.tag.ScooterManager VERBOSE`
+(wirkt sofort, bis zum Neustart des Handys).
 
 Heartbeat im CPU-Suspend: `delay(600)` steht still, solange das SoC schläft.
 Misst der Heartbeat eine Lücke > 2 s, loggt er `heartbeat starvation: … ms`
@@ -236,6 +240,9 @@ passieren. Falls doch:
 - Privacy-MAC-Rotation kann eine kurze Disconnect/Reconnect-Spitze
   triggern; das finalisiert den Trip vorzeitig. Workaround: in der App
   Auto-Reconnect ausschalten wenn die Fahrt am Stück recorded werden soll.
+- Stirbt der Prozess mitten in der Fahrt (Handy-Akku leer, Absturz), schließt
+  der nächste App-Start sie aus dem letzten Zwischenstand ab (alle 30 s) —
+  Logzeile `unterbrochene Fahrt wiederhergestellt`.
 
 ### App ist nach App-Swipe weg, BLE bleibt aber an
 

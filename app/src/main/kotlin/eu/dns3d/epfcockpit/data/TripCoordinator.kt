@@ -38,6 +38,8 @@ import javax.inject.Singleton
  *     die Foreign-Key-Verknüpfung der GPS-Waypoints.
  *     Beim ersten Sample IN BEWEGUNG beginnt die Fahrt: `trip_start` geht an
  *     den Server, der ab dann Telemetrie und Live-Waypoints zuordnet.
+ *     Alle [CHECKPOINT_MS] wandert der Zwischenstand in die Row: stirbt der
+ *     Prozess (Akku leer, Absturz, Neustart), fehlt höchstens das letzte Stück.
  *   - Verbindung weg:
  *       * bewusst getrennt → sofort finalisieren
  *       * Abriss → [LINK_LOSS_GRACE_MS] warten, solange eine Reconnect-Episode
@@ -69,6 +71,8 @@ class TripCoordinator @Inject constructor(
     private var recorder: TripRecorder? = null
     private var currentScooterAddress: String? = null
     private var graceJob: Job? = null
+    private var lastCheckpoint: Trip? = null
+    private var lastCheckpointAt = 0L
 
     private val _activeTripRowId = MutableStateFlow<Long?>(null)
     /**
@@ -88,8 +92,11 @@ class TripCoordinator @Inject constructor(
             // hinterlassen haben könnte (App-Crash mit Trip, Force-Stop usw.).
             // Cascade-FK räumt auch verwaiste Waypoints mit. Erst danach die
             // Collector starten, damit nie eine frische Row mit weggeräumt wird.
-            runCatching { tripDao.deleteOrphans() }
-                .onFailure { Log.w(TAG, "orphan cleanup failed: ${it.message}") }
+            // Fahrten mit gespeichertem Zwischenstand werden dabei abgeschlossen.
+            runCatching {
+                tripDao.deleteOrphans(MIN_DISTANCE_KM)
+                tripDao.interruptedTrips().forEach { recoverInterrupted(it) }
+            }.onFailure { Log.w(TAG, "orphan cleanup failed: ${it.message}") }
 
             launch {
                 ble.connection.collect { conn -> mutex.withLock { onConnection(conn) } }
@@ -106,6 +113,33 @@ class TripCoordinator @Inject constructor(
                     .collect { mutex.withLock { announceActiveTrip() } }
             }
         }
+    }
+
+    /**
+     * Schließt eine Fahrt ab, deren Prozess mittendrin starb. Der [TripSyncer]
+     * schickt sie dem Server beim nächsten Verbinden nach.
+     */
+    private suspend fun recoverInterrupted(checkpoint: Trip) {
+        val trip = checkpoint.fromCheckpoint()
+        tripDao.trimLocations(
+            trip.id,
+            from = trip.startedAt - LOCATION_MARGIN_MS,
+            // Nach dem letzten Zwischenstand kann es noch weitergegangen sein.
+            to = trip.endedAt + CHECKPOINT_MS + LOCATION_MARGIN_MS,
+        )
+        tripDao.update(trip)
+        Log.i(TAG, "unterbrochene Fahrt wiederhergestellt: id=${trip.id} ${trip.distanceKm} km")
+    }
+
+    /**
+     * Fahrt sofort abschließen und speichern — für das harte Prozess-Ende beim
+     * Wegwischen der App, wo der normale Weg über [onConnection] nicht mehr
+     * drankäme. No-op, wenn schon finalisiert ist.
+     */
+    suspend fun finalizeNow() = mutex.withLock {
+        graceJob?.cancel()
+        graceJob = null
+        finalizeAndClear()
     }
 
     private suspend fun onConnection(conn: ConnectionState) {
@@ -190,6 +224,19 @@ class TripCoordinator @Inject constructor(
             Log.i(TAG, "trip started (rollt): id=${_activeTripRowId.value}")
             announceActiveTrip()
         }
+        saveCheckpoint(r, now)
+    }
+
+    /** Zwischenstand der laufenden Fahrt sichern (nur bei Änderung, höchstens alle [CHECKPOINT_MS]). */
+    private suspend fun saveCheckpoint(r: TripRecorder, now: Long) {
+        val rowId = _activeTripRowId.value ?: return
+        if (!r.hasStarted || now - lastCheckpointAt in 0 until CHECKPOINT_MS) return
+        val checkpoint = r.snapshot()?.copy(id = rowId)?.asCheckpoint() ?: return
+        lastCheckpointAt = now
+        if (checkpoint == lastCheckpoint) return
+        runCatching { tripDao.update(checkpoint) }
+            .onSuccess { lastCheckpoint = checkpoint }
+            .onFailure { Log.w(TAG, "checkpoint failed: ${it.message}") }
     }
 
     /** `trip_start` für die laufende Fahrt (no-op solange nicht gerollt wurde). */
@@ -205,6 +252,8 @@ class TripCoordinator @Inject constructor(
         val placeholderId = _activeTripRowId.value
         recorder = null
         currentScooterAddress = null
+        lastCheckpoint = null
+        lastCheckpointAt = 0L
         _activeTripRowId.value = null
 
         // Nie ein Telemetrie-Sample angekommen → nichts zu finalisieren.
@@ -246,8 +295,13 @@ class TripCoordinator @Inject constructor(
         // Inline-Waypoints aus Room ziehen — falls live-Frames verloren
         // gingen (Streaming off, Mobilfunkloch), bekommt der Server jetzt
         // einen vollständigen Trip mit allen Locations.
+        // Ohne Waypoints nicht senden: der Server quittiert die Fahrt sonst, und
+        // die Route käme nie nach. Der TripSyncer holt sie beim nächsten Connect nach.
         val waypoints = runCatching { tripDao.locationsForTrip(placeholderId) }
-            .getOrElse { emptyList() }
+            .getOrElse {
+                Log.w(TAG, "locationsForTrip failed: ${it.message}")
+                return
+            }
         streamer.send(finalized.toTripEnd(waypoints))
         Log.i(TAG, "trip_end streamed: id=$tripId (waypoints=${waypoints.size})")
     }
@@ -260,8 +314,19 @@ class TripCoordinator @Inject constructor(
         const val LINK_LOSS_GRACE_MS = 90_000L
         const val EPISODE_SETTLE_MS = 2_000L
         const val LOCATION_MARGIN_MS = 10_000L
+        /** Abstand der Zwischenstände einer laufenden Fahrt. */
+        const val CHECKPOINT_MS = 30_000L
     }
 }
+
+/**
+ * Zwischenstand einer laufenden Fahrt: das Ende steht NEGATIV in der Row. So
+ * bleibt sie für Historie und Sync unsichtbar (`endedAt > 0`), lässt sich nach
+ * einem Prozess-Tod aber mit [fromCheckpoint] abschließen.
+ */
+internal fun Trip.asCheckpoint(): Trip = copy(endedAt = -endedAt)
+
+internal fun Trip.fromCheckpoint(): Trip = copy(endedAt = -endedAt)
 
 /** `trip_end` für eine abgeschlossene Fahrt — live und für den Backfill identisch. */
 internal fun Trip.toTripEnd(waypoints: List<TripLocation>): StreamMessage.TripEnd =

@@ -21,6 +21,7 @@ import eu.dns3d.epfcockpit.ble.ReconnectStatus
 import eu.dns3d.epfcockpit.ble.Telemetry
 import eu.dns3d.epfcockpit.data.LocationCollector
 import eu.dns3d.epfcockpit.data.SettingsStore
+import eu.dns3d.epfcockpit.data.TripCoordinator
 import eu.dns3d.epfcockpit.widget.LightTileService
 import eu.dns3d.epfcockpit.widget.UnlockTileService
 import eu.dns3d.epfcockpit.widget.UnlockWidgetProvider
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 import javax.inject.Inject
@@ -64,13 +66,17 @@ class EpfConnectionService : Service() {
     // Eager-Inject damit der Singleton initialisiert wird sobald der FGS
     // läuft — sonst wäre der LocationCollector erst beim ersten Hilt-Lookup
     // wach (was z.B. erst beim Öffnen der Settings passieren würde).
-    @Suppress("unused") @Inject lateinit var locationCollector: LocationCollector
+    @Inject lateinit var locationCollector: LocationCollector
+    @Inject lateinit var tripCoordinator: TripCoordinator
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observerJob: Job? = null
 
     /** Zuletzt gepostete Notification — NMS verwirft >5 Updates/s, also nur bei Änderung posten. */
     private var lastNotificationKey: String? = null
+
+    /** Dieselbe Notification — startForeground braucht sie erneut, wenn der FGS-Typ wächst. */
+    private var lastNotification: android.app.Notification? = null
 
     /** Zuletzt an Widget + Kacheln gemeldeter Zustand; null = beim nächsten Frame neu melden. */
     private var lastWidgetState: WidgetState? = null
@@ -135,6 +141,17 @@ class EpfConnectionService : Service() {
             ble.lightOn.collect { on ->
                 WidgetStateHolder.updateLight(on)
                 LightTileService.requestRefresh(this@EpfConnectionService)
+            }
+        }
+        // Standort-Aufzeichnung erst während der Verbindung eingeschaltet (oder die
+        // Berechtigung erst dann erteilt): der FGS läuft noch ohne LOCATION-Typ und
+        // bekäme im Hintergrund keine Positionen. Jetzt ist die App sichtbar, der
+        // Typ lässt sich also nachreichen.
+        scope.launch {
+            locationCollector.trackingReady.collect {
+                if (foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION == 0) {
+                    lastNotification?.let { startInForeground(it) }
+                }
             }
         }
     }
@@ -280,6 +297,11 @@ class EpfConnectionService : Service() {
         Log.i(TAG, "task removed — full shutdown")
         // 1) BLE sauber trennen (Heartbeat-Job stoppt, Episode endet, requestDisconnect)
         runCatching { ble.disconnect() }
+        //    Fahrt speichern, solange der Process noch lebt — der TripCoordinator
+        //    finalisiert sonst asynchron, und exitProcess käme ihm zuvor.
+        runBlocking {
+            withTimeoutOrNull(FINALIZE_TIMEOUT_MS) { tripCoordinator.finalizeNow() }
+        }
         //    Das Home-Widget bliebe sonst bis zur nächsten Verbindung auf
         //    „Sperren“/„Entsperren“ stehen.
         pushWidgetState(
@@ -354,6 +376,7 @@ class EpfConnectionService : Service() {
         )
 
     private fun startInForeground(n: android.app.Notification) {
+        lastNotification = n
         // FGS-Type LOCATION braucht zusaetzlich zur Runtime-Permission auch dass
         // der Service AUS DEM FOREGROUND gestartet wird — bei einem Start aus dem
         // Hintergrund (Widget/Tile/Notification-Action bei geschlossener App)
@@ -386,7 +409,9 @@ class EpfConnectionService : Service() {
         // POST_NOTIFICATIONS-Permission kann fehlen — NotificationManagerCompat
         // schluckt dann silently, kein extra Try-Catch nötig.
         if (nm.areNotificationsEnabled()) {
-            nm.notify(NOTIF_ID, buildNotification(title, body, actions))
+            val n = buildNotification(title, body, actions)
+            nm.notify(NOTIF_ID, n)
+            lastNotification = n
             lastNotificationKey = key
         }
     }
@@ -397,6 +422,8 @@ class EpfConnectionService : Service() {
         private const val REQ_DISCONNECT = 11
         private const val REQ_CONNECT = 12
         private const val ACTION_WAIT_MS = 20_000L
+        /** So lange darf das Speichern der Fahrt den Swipe-Shutdown aufhalten. */
+        private const val FINALIZE_TIMEOUT_MS = 2_000L
 
         private val _running = MutableStateFlow(false)
         /** true zwischen startForeground (onCreate) und onDestroy — für den [ForegroundController]. */

@@ -20,6 +20,10 @@ import eu.dns3d.epfcockpit.streaming.TelemetryStreamer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -67,6 +71,22 @@ class LocationCollector @Inject constructor(
     /** Letzter Gate-Wert — gebraucht damit der Provider-Change-Receiver weiss
      *  ob er nach einem Disable→Enable des GPS-Providers wieder starten soll. */
     @Volatile private var lastShouldRun: Boolean = false
+
+    private val _trackingReady = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    /** Feuert, wenn Tracking eingeschaltet UND erlaubt ist, während die App sichtbar ist. */
+    val trackingReady: SharedFlow<Unit> = _trackingReady.asSharedFlow()
+
+    /**
+     * Vom Settings-Screen, sobald Schalter und Berechtigung stehen. Der Schalter
+     * wird vor der Berechtigungsabfrage gespeichert — das Gate hat also schon
+     * vergeblich gestartet und meldet sich ohne Änderung nicht noch einmal.
+     */
+    fun onTrackingReady() {
+        _trackingReady.tryEmit(Unit)
+        if (lastShouldRun) start()
+    }
 
     private val providerChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {

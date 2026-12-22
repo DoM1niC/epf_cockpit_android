@@ -2,6 +2,7 @@ package eu.dns3d.epfcockpit.data
 
 import android.util.Log
 import eu.dns3d.epfcockpit.streaming.TelemetryStreamer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,8 +69,13 @@ class TripSyncer @Inject constructor(
                 // Kurze Pause: hello ist durch, und eine gerade live
                 // finalisierte Fahrt hat ihr trip_ack schon bekommen.
                 delay(2_000)
-                runCatching { syncPending() }
-                    .onFailure { Log.w(TAG, "sync failed: ${it.message}") }
+                try {
+                    syncPending()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w(TAG, "sync failed: ${t.message}")
+                }
             }
         }
     }
@@ -80,9 +86,10 @@ class TripSyncer @Inject constructor(
         Log.i(TAG, "syncing ${trips.size} trips")
         for (trip in trips) {
             // GPS-Waypoints inline mitliefern — der Server kann sich beim
-            // Backfill nicht auf Live-`location`-Frames verlassen.
-            val waypoints = runCatching { tripDao.locationsForTrip(trip.id) }
-                .getOrElse { emptyList() }
+            // Backfill nicht auf Live-`location`-Frames verlassen. Scheitert das
+            // Laden (oder bricht der Sync ab), geht die Fahrt NICHT ohne Route
+            // raus: der Server quittierte sie, und die Route käme nie nach.
+            val waypoints = tripDao.locationsForTrip(trip.id)
             streamer.send(trip.toTripEnd(waypoints))
             // Kleiner Gap → Socket nicht fluten.
             delay(20)

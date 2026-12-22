@@ -36,16 +36,21 @@ interface TripDao {
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: Long)
 
-    @Query("DELETE FROM trips")
+    /** Alle abgeschlossenen Fahrten löschen — die laufende (endedAt ≤ 0) bleibt. */
+    @Query("DELETE FROM trips WHERE endedAt > 0")
     suspend fun clear()
 
     /**
      * Cleanup für abgebrochene Trips (App-Crash mit-mit-Trip, Force-Stop usw.):
-     * löscht alle Placeholder-Rows die nie finalisiert wurden. Wird beim
+     * löscht alle Placeholder-Rows ohne nennenswerte Strecke. Wird beim
      * Coordinator-Startup einmal aufgerufen. Cascade entfernt auch die Locations.
      */
-    @Query("DELETE FROM trips WHERE endedAt = 0")
-    suspend fun deleteOrphans()
+    @Query("DELETE FROM trips WHERE endedAt <= 0 AND distanceKm < :minDistanceKm")
+    suspend fun deleteOrphans(minDistanceKm: Float)
+
+    /** Zwischenstände von Fahrten, deren Prozess vor dem Finalisieren starb (siehe [asCheckpoint]). */
+    @Query("SELECT * FROM trips WHERE endedAt < 0")
+    suspend fun interruptedTrips(): List<Trip>
 
     // --- TripLocation ----------------------------------------------------------
     // GPS-Waypoints werden per FK an [Trip.id] gehängt. CASCADE-Delete in der

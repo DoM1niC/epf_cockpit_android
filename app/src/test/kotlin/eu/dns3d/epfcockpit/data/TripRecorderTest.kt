@@ -98,4 +98,16 @@ class TripRecorderTest {
         r.onSample(sample(12f, 3.3f), t0 + 3000)
         assertEquals(0.2f, r.snapshot()!!.distanceKm, 0.001f)
     }
+
+    @Test
+    fun `Zwischenstand bleibt unsichtbar und laesst sich verlustfrei abschliessen`() {
+        val r = TripRecorder("AA")
+        for (i in 0..60) r.onSample(sample(20f, 1f + i * 0.01f), t0 + i * 1000L)
+        val trip = r.snapshot()!!.copy(id = 7)
+
+        val checkpoint = trip.asCheckpoint()
+        // Historie und Sync filtern auf endedAt > 0, verwaist ist endedAt = 0.
+        assertTrue(checkpoint.endedAt < 0)
+        assertEquals(trip, checkpoint.fromCheckpoint())
+    }
 }

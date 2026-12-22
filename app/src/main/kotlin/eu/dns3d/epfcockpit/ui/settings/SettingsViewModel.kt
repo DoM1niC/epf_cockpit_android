@@ -3,13 +3,16 @@ package eu.dns3d.epfcockpit.ui.settings
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.dns3d.epfcockpit.ble.AtResponse
 import eu.dns3d.epfcockpit.ble.BleRepository
 import eu.dns3d.epfcockpit.ble.ConnectionState
 import eu.dns3d.epfcockpit.data.DashboardLayout
+import eu.dns3d.epfcockpit.data.LocationCollector
 import eu.dns3d.epfcockpit.data.SettingsStore
 import eu.dns3d.epfcockpit.data.ThemeMode
+import eu.dns3d.epfcockpit.service.EpfConnectionService
 import eu.dns3d.epfcockpit.streaming.ScooterNameApi
 import eu.dns3d.epfcockpit.streaming.TelemetryStreamer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +65,7 @@ class SettingsViewModel @Inject constructor(
     private val ble: BleRepository,
     private val store: SettingsStore,
     private val scooterNameApi: ScooterNameApi,
+    private val locationCollector: Lazy<LocationCollector>,
     streamer: TelemetryStreamer,
 ) : ViewModel() {
 
@@ -207,6 +211,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setTrackLocation(enabled: Boolean) {
         viewModelScope.launch { store.setTrackLocation(enabled) }
+    }
+
+    /** Standort-Schalter an UND Berechtigung da — wirkt sofort, nicht erst bei der nächsten Verbindung. */
+    fun onTrackingReady() {
+        // Lazy: ohne laufenden Service gibt es noch keinen Collector, und er liest
+        // beim Start ohnehin den aktuellen Stand.
+        if (EpfConnectionService.running.value) locationCollector.get().onTrackingReady()
     }
 
     fun setTrackLocationIdle(enabled: Boolean) {

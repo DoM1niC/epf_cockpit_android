@@ -3,6 +3,41 @@
 Alle nennenswerten Änderungen an EPF Cockpit (App + Web-Dashboard).
 Neueste Einträge oben.
 
+## 2026-12-22
+
+### Behoben
+
+- **App wegwischen verwarf die laufende Fahrt.** Der Prozess endete, bevor die
+  Fahrt gespeichert war; der nächste Start räumte sie dann als Karteileiche weg.
+  Jetzt wird sie vor dem Beenden abgeschlossen.
+- **Akku leer, Absturz oder Neustart während der Fahrt** kosten nicht mehr die
+  ganze Fahrt: alle 30 s wird ein Zwischenstand gesichert und beim nächsten
+  Start abgeschlossen (und an den Server nachgereicht).
+- *Fahrten → Alle löschen* fragt jetzt nach und lässt die laufende Fahrt in Ruhe
+  — bisher ging sie mit verloren.
+- **GPS-Route fehlte, wenn die Standortverfolgung erst während der Verbindung
+  eingeschaltet wurde**: die Aufzeichnung startete nach dem Erteilen der
+  Berechtigung nicht, und im Hintergrund lieferte Android keine Positionen.
+- Eine Fahrt geht nicht mehr ohne Route an den Server, wenn die Wegpunkte beim
+  Senden nicht geladen werden konnten.
+- Parken und Modus sind im Dashboard gesperrt, solange die Verbindung fehlt. Ein
+  Tippen erreichte den Roller nicht, die App merkte sich den Zustand aber —
+  nach dem Wiederverbinden stimmte die Anzeige nicht mit dem Roller überein.
+- Absturz beim automatischen Verbinden, wenn Android den Bluetooth-Scan ablehnte
+  (z. B. Bluetooth im selben Moment ausgeschaltet).
+- Beim automatischen Verbinden über den Namen konnte die App die gerade
+  aufgebaute Verbindung selbst wieder trennen.
+- *PIN ändern* ohne Verbindung überschrieb die gespeicherte PIN, obwohl der
+  Roller nichts davon erfuhr — das nächste Auto-Verbinden scheiterte.
+- Das Home-Widget blieb nach dem Wegwischen der App auf „Sperren“ stehen.
+
+### Geändert
+
+- Widget und Kacheln werden nur noch bei Zustandsänderungen aktualisiert statt
+  mit jedem Telemetrie-Frame, und das Bluetooth-Protokoll schreibt im
+  Normalbetrieb keine Hex-Dumps mehr ins Log — weniger Rechenarbeit und Akku.
+- Die PIN erscheint nicht mehr im Geräte-Log.
+
 ## 2026-11-14
 
 ### Neu in der App

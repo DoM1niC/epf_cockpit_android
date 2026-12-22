@@ -353,6 +353,9 @@ fun SettingsScreen(
             SectionCard("Standortverfolgung", leadingIcon = Icons.Filled.LocationOn) {
                 val granted = locationPermission.status.isGranted
                 val needsPermission = state.trackLocation && !granted
+                LaunchedEffect(granted, state.trackLocation) {
+                    if (granted && state.trackLocation) vm.onTrackingReady()
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("GPS-Waypoints pro Trip", style = MaterialTheme.typography.titleMedium)
