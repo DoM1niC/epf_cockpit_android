@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,7 +73,7 @@ private const val LOG_TAG = "NfcCloneScreen"
  * Layout siehe [MagicNfcWriter] — Pages 0/1/2 mit BCC0/BCC1, Page 2 wird vorher
  * gelesen damit internal/lock-Bytes erhalten bleiben.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NfcCloneScreen(
     onBack: () -> Unit,
@@ -214,7 +215,7 @@ fun NfcCloneScreen(
                             phase = ClonePhase.Waiting
                         },
                         enabled = uidValid && phase == ClonePhase.Editing,
-                        shape = MaterialTheme.shapes.large,
+                        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = null)
@@ -300,6 +301,7 @@ private fun ResultDialog(title: String, message: String, onDismiss: () -> Unit) 
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NfcDisabledCard(onOpenSettings: () -> Unit) {
     SectionCard(title = "NFC ist deaktiviert", leadingIcon = Icons.Filled.Nfc) {
@@ -311,7 +313,7 @@ private fun NfcDisabledCard(onOpenSettings: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onOpenSettings,
-            shape = MaterialTheme.shapes.large,
+            shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("NFC-Einstellungen öffnen") }
     }

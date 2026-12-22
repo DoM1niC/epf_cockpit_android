@@ -31,9 +31,11 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,7 +75,7 @@ import eu.dns3d.epfcockpit.ui.components.Choice
 import eu.dns3d.epfcockpit.ui.components.ChoiceGroup
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -317,7 +319,7 @@ fun SettingsScreen(
                         },
                         enabled = urlDraft != state.streamingUrl || tokenDraft != state.streamingToken,
                         modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.large,
+                        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     ) { Text("Speichern") }
                     FilledTonalButton(
                         onClick = {
@@ -326,7 +328,7 @@ fun SettingsScreen(
                         },
                         enabled = state.streamingUrl.isNotEmpty() || state.streamingToken.isNotEmpty(),
                         modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.large,
+                        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     ) { Text("Leeren") }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -376,7 +378,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { locationPermission.launchPermissionRequest() },
-                        shape = MaterialTheme.shapes.large,
+                        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Berechtigung erteilen") }
                 }
@@ -440,7 +442,7 @@ fun SettingsScreen(
                 Button(
                     onClick = { vm.changePin(newPin); newPin = "" },
                     enabled = newPin.length == 6,
-                    shape = MaterialTheme.shapes.large,
+                    shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("PIN ändern") }
                 pinStatus?.let {
@@ -461,7 +463,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = onOpenNfc,
-                    shape = MaterialTheme.shapes.large,
+                    shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Tag scannen") }
                 Spacer(Modifier.height(8.dp))
@@ -475,7 +477,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 FilledTonalButton(
                     onClick = onOpenNfcClone,
-                    shape = MaterialTheme.shapes.large,
+                    shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Tag klonen (Magic NTAG215)") }
             }
@@ -487,7 +489,7 @@ fun SettingsScreen(
             SectionCard("Gefahrenzone") {
                 FilledTonalButton(
                     onClick = { vm.forgetScooter(); onForget() },
-                    shape = MaterialTheme.shapes.large,
+                    shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Scooter vergessen") }
             }
@@ -496,6 +498,7 @@ fun SettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ScooterSection(
     canResetTrip: Boolean,
@@ -522,7 +525,7 @@ private fun ScooterSection(
     FilledTonalButton(
         onClick = { confirmReset = true },
         enabled = canResetTrip,
-        shape = MaterialTheme.shapes.large,
+        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
         modifier = Modifier.fillMaxWidth(),
     ) { Text("Tageskilometer zurücksetzen") }
     val hint = when {
@@ -559,6 +562,7 @@ private fun ScooterSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MaxSpeedSection(
     savedKmh: Int,
@@ -635,7 +639,7 @@ private fun MaxSpeedSection(
     Button(
         onClick = { onApply(draftKmh) },
         enabled = canApply,
-        shape = MaterialTheme.shapes.large,
+        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
         modifier = Modifier.fillMaxWidth(),
     ) { Text("An Roller senden") }
     val hint = when {

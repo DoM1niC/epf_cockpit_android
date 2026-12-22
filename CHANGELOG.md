@@ -37,6 +37,9 @@ Neueste Einträge oben.
   mit jedem Telemetrie-Frame, und das Bluetooth-Protokoll schreibt im
   Normalbetrieb keine Hex-Dumps mehr ins Log — weniger Rechenarbeit und Akku.
 - Die PIN erscheint nicht mehr im Geräte-Log.
+- **Material 3 Expressive**: Modus, Darstellung und Dashboard-Layout als Pillen,
+  neue Ladeanzeige, Knöpfe verformen sich beim Drücken. Der Tachobogen schwingt
+  nicht mehr über den Messwert hinaus.
 
 ## 2026-11-14
 

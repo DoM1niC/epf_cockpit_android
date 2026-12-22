@@ -33,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -241,6 +242,7 @@ fun ScanScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BlockerCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -280,7 +282,7 @@ private fun BlockerCard(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = onClick,
-                shape = MaterialTheme.shapes.large,
+                shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(buttonText) }
         }

@@ -32,9 +32,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -205,6 +207,7 @@ private fun NfcUnavailableCard() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NfcDisabledCard(onOpenSettings: () -> Unit) {
     SectionCard(title = "NFC ist deaktiviert", leadingIcon = Icons.Filled.Nfc) {
@@ -216,12 +219,13 @@ private fun NfcDisabledCard(onOpenSettings: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onOpenSettings,
-            shape = MaterialTheme.shapes.large,
+            shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("NFC-Einstellungen öffnen") }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReadResultView(
     result: NfcReadResult,
@@ -248,7 +252,7 @@ private fun ReadResultView(
                     copyToClipboard(ctx, "NFC UID", result.uidHex)
                     Toast.makeText(ctx, "UID kopiert", Toast.LENGTH_SHORT).show()
                 },
-                shape = MaterialTheme.shapes.large,
+                shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
             ) {
                 Icon(Icons.Filled.ContentCopy, contentDescription = null,
                     modifier = Modifier.size(18.dp))
@@ -325,7 +329,7 @@ private fun ReadResultView(
                         copyToClipboard(ctx, "NFC Hex Dump", dump)
                         Toast.makeText(ctx, "Hex-Dump kopiert", Toast.LENGTH_SHORT).show()
                     },
-                    shape = MaterialTheme.shapes.large,
+                    shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = null,
@@ -343,7 +347,7 @@ private fun ReadResultView(
     if (result.uidBytes == 7) {
         FilledTonalButton(
             onClick = { onCloneUid(result.uidHex.replace(" ", "")) },
-            shape = MaterialTheme.shapes.large,
+            shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(Icons.Filled.ContentCopy, contentDescription = null)
@@ -355,7 +359,7 @@ private fun ReadResultView(
 
     Button(
         onClick = onScanAgain,
-        shape = MaterialTheme.shapes.large,
+        shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Icon(Icons.Filled.Refresh, contentDescription = null)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -109,7 +110,7 @@ fun PinScreen(
                         Button(
                             onClick = vm::submit,
                             enabled = state.pin.length == 6,
-                            shape = MaterialTheme.shapes.large,
+                            shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
                         ) {
                             Text("Entsperren", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.size(8.dp))
@@ -121,7 +122,7 @@ fun PinScreen(
             Spacer(Modifier.height(12.dp))
             FilledTonalButton(
                 onClick = { vm.onPinChange(BleConstants.DEFAULT_PIN) },
-                shape = MaterialTheme.shapes.large,
+                shapes = ButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
             ) {
                 Text("Werks-PIN einsetzen")
             }
