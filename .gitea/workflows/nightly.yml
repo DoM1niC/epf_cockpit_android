@@ -31,7 +31,8 @@ jobs:
         # JDK 21 liefert zugleich das jlink für die core-for-system-modules-Transform.
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          # Zulu statt Temurin: Adoptium hat seine Downloads am 2026-12-24 nach einem Sicherheitsvorfall abgeschaltet.
+          distribution: zulu
           java-version: '21'
 
       - name: Setup Android SDK
